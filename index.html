@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101711">
+  <meta name="description" content="A personal finance dashboard for tracking balances, transactions, and monthly budgets.">
+  <title>Finaxce — Personal finance</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Finaxce overview">
+        <span class="brand-mark" data-icon="brand" aria-hidden="true"></span>
+        <span>finaxce<span class="brand-dot">.</span></span>
+      </a>
+      <p class="mobile-workspace-note">Sample data · on this device</p>
+      <nav class="navigation" aria-label="Main navigation">
+        <a href="#overview" data-page="overview"><span data-icon="overview"></span>Overview</a>
+        <a href="#transactions" data-page="transactions"><span data-icon="transactions"></span>Transactions</a>
+        <a href="#budgets" data-page="budgets"><span data-icon="pie"></span>Budgets</a>
+        <a href="#accounts" data-page="accounts"><span data-icon="wallet"></span>Accounts</a>
+      </nav>
+      <div class="workspace-note">
+        <div class="workspace-avatar" aria-hidden="true">F</div>
+        <div><strong>Personal workspace</strong><small>Sample data · stored on this device</small></div>
+      </div>
+    </aside>
+    <main class="main" id="main" tabindex="-1">
+      <div class="main-inner">
+        <header class="page-header">
+          <div>
+            <p id="current-date" class="page-date"></p>
+            <h1 id="page-title">Overview</h1>
+          </div>
+          <div class="page-actions">
+            <label class="select-wrap period-control" id="month-control">
+              <span data-icon="calendar"></span>
+              <select id="month-filter" aria-label="Reporting month"></select>
+              <span data-icon="chevronDown"></span>
+            </label>
+            <button class="button primary" id="add-transaction" type="button">
+              <span data-icon="plus"></span><span class="add-label">Add transaction</span>
+            </button>
+          </div>
+        </header>
+        <div id="page-content"></div>
+      </div>
+    </main>
+  </div>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div id="editor-content"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript>Enable JavaScript to use Finaxce.</noscript>
+</body>
+</html>
