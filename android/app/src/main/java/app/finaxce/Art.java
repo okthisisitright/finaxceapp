@@ -5,7 +5,6 @@ import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.view.View;
@@ -15,58 +14,18 @@ import java.util.List;
 final class Art {
     private Art() {}
 
-    static final class Orbit extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-
-        Orbit(Context context) {
-            super(context);
-            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            float width = getWidth();
-            float height = getHeight();
-            if (width == 0 || height == 0) return;
-
-            paint.setStyle(Paint.Style.FILL);
-            paint.setShader(new RadialGradient(width * .88f, height * .22f, width * .69f,
-                    new int[] {0xc0658b42, 0x2955783b, 0x0055783b}, null, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, width, height, paint);
-
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(getResources().getDisplayMetrics().density * .7f);
-            paint.setShader(new LinearGradient(width * .34f, height * .12f, width, height * .82f,
-                    new int[] {0x00b3ef70, 0x38b3ef70, 0xa5b9f270, 0x2384cb7c},
-                    new float[] {0f, .38f, .77f, 1f}, Shader.TileMode.CLAMP));
-            float radius = Math.min(width * .44f, height * .68f);
-            for (int ring = 0; ring < 29; ring++) {
-                float fraction = ring / 28f;
-                path.reset();
-                for (int step = 0; step <= 124; step++) {
-                    double angle = step * Math.PI * 2 / 124;
-                    float distance = radius * (.32f + fraction * .71f);
-                    double ripple = 1 + .16 * Math.sin(angle * 3 + fraction * 2.3);
-                    float x = (float) (width * .75f + Math.cos(angle) * distance * ripple + fraction * width * .12f);
-                    float y = (float) (height * .50f + Math.sin(angle) * distance * ripple * .7 - Math.cos(angle) * distance * .24);
-                    if (step == 0) path.moveTo(x, y);
-                    else path.lineTo(x, y);
-                }
-                path.close();
-                canvas.drawPath(path, paint);
-            }
-            paint.setShader(null);
-        }
-    }
-
     static final class Flow extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final List<Ledger.FlowPoint> points;
         private final float density;
+        private final Appearance appearance;
+        private final Typeface typeface;
 
-        Flow(Context context, List<Ledger.FlowPoint> points) {
+        Flow(Context context, List<Ledger.FlowPoint> points, Appearance appearance, Typeface typeface) {
             super(context);
             this.points = points;
+            this.appearance = appearance;
+            this.typeface = typeface;
             density = getResources().getDisplayMetrics().density;
             StringBuilder description = new StringBuilder("Cash flow. ");
             for (Ledger.FlowPoint point : points) {
@@ -93,14 +52,14 @@ final class Art {
             double magnitude = Math.pow(10, Math.floor(Math.log10(maximum / 4d)));
             long step = (long) (Math.ceil(maximum / 4d / magnitude) * magnitude);
 
-            paint.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            paint.setTypeface(typeface);
             paint.setTextSize(11 * density);
             paint.setStrokeWidth(density);
             for (int i = 0; i <= 4; i++) {
                 float y = top + (bottom - top) * i / 4;
-                paint.setColor(0xffa6b3a4);
+                paint.setColor(appearance.muted);
                 canvas.drawText(axisLabel((4 - i) * step), 0, y + 4 * density, paint);
-                paint.setColor(0xff344235);
+                paint.setColor(appearance.line);
                 canvas.drawLine(left, y, right, y, paint);
             }
 
@@ -111,12 +70,12 @@ final class Art {
                 String label = points.get(index).label;
                 float textWidth = paint.measureText(label);
                 float textStart = Math.max(left, Math.min(width - textWidth, x[index] - textWidth / 2));
-                paint.setColor(0xffa6b3a4);
+                paint.setColor(appearance.muted);
                 canvas.drawText(label, textStart, height - 7 * density, paint);
             }
 
-            drawSeries(canvas, x, top, bottom, step * 4, false, 0xff83cfaa);
-            drawSeries(canvas, x, top, bottom, step * 4, true, 0xffd7f88b);
+            drawSeries(canvas, x, top, bottom, step * 4, false, appearance.expenseLine());
+            drawSeries(canvas, x, top, bottom, step * 4, true, appearance.action);
         }
 
         private String axisLabel(long cents) {
@@ -145,7 +104,7 @@ final class Art {
                 fill.lineTo(coordinates[coordinates.length - 1], bottom);
                 fill.lineTo(coordinates[0], bottom);
                 fill.close();
-                paint.setShader(new LinearGradient(0, top, 0, bottom, 0x42d7f88b, 0x02d7f88b, Shader.TileMode.CLAMP));
+                paint.setShader(new LinearGradient(0, top, 0, bottom, Appearance.alpha(color, 50), Appearance.alpha(color, 0), Shader.TileMode.CLAMP));
                 canvas.drawPath(fill, paint);
                 paint.setShader(null);
             }
@@ -211,6 +170,24 @@ final class Art {
             canvas.save();
             canvas.scale(getWidth() / 24f, getHeight() / 24f);
             switch (name) {
+                case "add":
+                    line(canvas, 5, 12, 19, 12);
+                    line(canvas, 12, 5, 12, 19);
+                    break;
+                case "palette":
+                    canvas.drawArc(3, 3, 21, 21, 15, 305, false, paint);
+                    line(canvas, 20.5f, 14.1f, 16.4f, 14.1f, 14.5f, 16, 15.4f, 19.5f);
+                    canvas.drawCircle(8, 10, .75f, paint);
+                    canvas.drawCircle(12, 7, .75f, paint);
+                    canvas.drawCircle(16, 9, .75f, paint);
+                    break;
+                case "check":
+                    line(canvas, 5, 12, 10, 17, 20, 7);
+                    break;
+                case "close":
+                    line(canvas, 6, 6, 18, 18);
+                    line(canvas, 18, 6, 6, 18);
+                    break;
                 case "brand":
                     line(canvas, 3, 18, 8, 6, 12, 14, 16, 6, 21, 18);
                     line(canvas, 5.5f, 13.3f, 18.5f, 13.3f);

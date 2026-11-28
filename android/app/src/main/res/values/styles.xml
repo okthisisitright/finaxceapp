@@ -11,4 +11,20 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>
+    <style name="WidgetTheme.Daybreak" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#2C6548</item>
+        <item name="android:windowBackground">#E8F3EB</item>
+    </style>
+    <style name="WidgetTheme.Afterhours" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#EEFA96</item>
+        <item name="android:windowBackground">#161221</item>
+    </style>
+    <style name="WidgetTheme.Cobalt" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#183FAE</item>
+        <item name="android:windowBackground">#E9EEF6</item>
+    </style>
+    <style name="QuickTransactionAnimation">
+        <item name="android:windowEnterAnimation">@anim/quick_transaction_enter</item>
+        <item name="android:windowExitAnimation">@anim/quick_transaction_exit</item>
+    </style>
 </resources>
