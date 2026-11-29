@@ -104,7 +104,7 @@ public final class FinaxceWidgets {
 
     private static PendingIntent launch(Context context, String action) {
         Intent open = new Intent(context, MainActivity.class).setAction(action)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE);
     }
 
