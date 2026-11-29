@@ -63,7 +63,7 @@ final class FinaxceDock extends FrameLayout {
         setWillNotDraw(false);
         setClipChildren(false);
         setClipToPadding(false);
-        setBackground(ui.block(Appearance.alpha(ui.theme.surface, 239), ui.theme.line, 36));
+        setBackground(ui.block(Appearance.alpha(ui.theme.surface, 239), 36));
         setElevation(ui.dp(2));
 
         for (int index = 0; index < tabs.length; index++) {
@@ -72,7 +72,7 @@ final class FinaxceDock extends FrameLayout {
             tab.setFocusable(true);
             tab.setSelected(page == initial);
             tab.setContentDescription(DESCRIPTIONS[page]);
-            tab.setBackground(ui.touch(0, 0, 30));
+            tab.setBackground(ui.touch(0, 30));
             tab.setOnClickListener(view -> activate(page, 0));
             Art.Icon icon = new Art.Icon(ui.context, ICONS[page], ui.theme.muted);
             tab.addView(icon, new LayoutParams(ui.dp(22), ui.dp(22), Gravity.CENTER));
@@ -84,7 +84,7 @@ final class FinaxceDock extends FrameLayout {
         add = new FrameLayout(ui.context);
         add.setFocusable(true);
         add.setContentDescription("Add transaction");
-        add.setBackground(ui.touch(ui.theme.accent, ui.theme.accent, 30));
+        add.setBackground(ui.touch(ui.theme.accent, 30));
         add.addView(new Art.Icon(ui.context, "add", ui.theme.onAccent), new LayoutParams(ui.dp(31), ui.dp(31), Gravity.CENTER));
         add.setOnClickListener(view -> onAdd.run());
         Motion.press(add);

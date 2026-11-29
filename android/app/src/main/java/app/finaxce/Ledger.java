@@ -19,7 +19,14 @@ final class Ledger {
     static final DateTimeFormatter SHORT_MONTH = DateTimeFormatter.ofPattern("MMM", Locale.US);
     static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US);
     private static final Pattern AMOUNT = Pattern.compile("(?:[0-9]{1,7}(?:\\.[0-9]{1,2})?|\\.[0-9]{1,2})");
-    private static final NumberFormat USD = NumberFormat.getCurrencyInstance(Locale.US);
+    static final String CURRENCY_CODE = "PKR";
+    static final String RUPEE_MARK = "Rs\u00a0";
+    private static final NumberFormat RUPEE_NUMBER = NumberFormat.getNumberInstance(Locale.forLanguageTag("en-PK"));
+
+    static {
+        RUPEE_NUMBER.setMinimumFractionDigits(2);
+        RUPEE_NUMBER.setMaximumFractionDigits(2);
+    }
 
     enum Category {
         HOUSING("Housing & bills", 0xffd7f88b, 170000, false, "home"),
@@ -125,7 +132,7 @@ final class Ledger {
     }
 
     static String money(long cents) {
-        return USD.format(BigDecimal.valueOf(cents, 2));
+        return (cents < 0 ? "−" : "") + RUPEE_MARK + RUPEE_NUMBER.format(BigDecimal.valueOf(cents, 2).abs());
     }
 
     static long cents(String input) {

@@ -12,6 +12,7 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.util.LruCache;
 import android.view.View;
 
 import java.io.IOException;
@@ -24,6 +25,11 @@ import java.util.Random;
 final class HeroArt extends View {
     static final class Pictures {
         private final EnumMap<Appearance, Bitmap> images = new EnumMap<>(Appearance.class);
+        private final LruCache<String, Bitmap> scenes = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
+            @Override protected int sizeOf(String key, Bitmap value) {
+                return value.getAllocationByteCount();
+            }
+        };
 
         Bitmap get(Context context, Appearance appearance) {
             String path;
@@ -45,7 +51,11 @@ final class HeroArt extends View {
     private static final Bitmap GRAIN = makeGrain();
 
     private final Appearance appearance;
-    private final Bitmap picture;
+    private final Pictures pictures;
+    private Bitmap picture;
+    private Bitmap scene;
+    private final RectF bounds = new RectF();
+    private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final BitmapShader texture = new BitmapShader(GRAIN, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
     private final List<Path> contours = new ArrayList<>();
@@ -59,13 +69,31 @@ final class HeroArt extends View {
     HeroArt(Context context, Appearance appearance, Pictures pictures) {
         super(context);
         this.appearance = appearance;
-        picture = pictures.get(context, appearance);
+        this.pictures = pictures;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldWidth, int oldHeight) {
         if (w == 0 || h == 0) return;
+        bounds.set(0, 0, w, h);
+        String key = appearance.name() + "/" + w + "x" + h;
+        scene = pictures.scenes.get(key);
+        if (scene != null) return;
+
+        float scale = Math.min(1f, 1050f / Math.max(w, h));
+        scene = Bitmap.createBitmap(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)),
+                Bitmap.Config.ARGB_8888);
+        scene.setHasAlpha(false);
+        Canvas recording = new Canvas(scene);
+        recording.scale((float) scene.getWidth() / w, (float) scene.getHeight() / h);
+        picture = pictures.get(getContext(), appearance);
+        prepareScene(w, h);
+        drawScene(recording);
+        pictures.scenes.put(key, scene);
         contours.clear();
+    }
+
+    private void prepareScene(int w, int h) {
         switch (appearance) {
             case DAYBREAK:
                 background = horizontal(w, new int[] {0xfff3ffad, 0xfff0fcad, 0xffdbf3b9, 0xffa5d9c9},
@@ -113,7 +141,10 @@ final class HeroArt extends View {
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (background == null) return;
+        if (scene != null) canvas.drawBitmap(scene, null, bounds, bitmapPaint);
+    }
+
+    private void drawScene(Canvas canvas) {
         if (picture == null) {
             fill(canvas, background);
             fill(canvas, bloom);
@@ -134,7 +165,7 @@ final class HeroArt extends View {
 
     private void fill(Canvas canvas, Shader shader) {
         paint.setShader(shader);
-        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        canvas.drawRect(bounds, paint);
     }
 
     private LinearGradient horizontal(float width, int[] colors, float[] stops) {

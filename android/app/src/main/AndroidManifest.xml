@@ -9,6 +9,7 @@
         android:theme="@style/Theme.Finaxce">
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.Finaxce.Starting"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

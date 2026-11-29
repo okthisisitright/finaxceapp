@@ -1,7 +1,10 @@
 package app.finaxce;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -16,11 +19,16 @@ final class BudgetMeter extends View {
     private final float fraction;
     private final Appearance theme;
     private final boolean hasLimit;
+    private final float density;
     private Shader spentGradient;
+    private Shader remainingPattern;
+    private float filledEnd;
+    private float remainingStart;
 
     BudgetMeter(UiKit ui, String title, long spent, long limit) {
         super(ui.context);
         theme = ui.theme;
+        density = getResources().getDisplayMetrics().density;
         hasLimit = limit > 0;
         fraction = hasLimit ? Math.min(1f, (float) ((double) spent / limit)) : 0f;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -32,34 +40,55 @@ final class BudgetMeter extends View {
         if (w == 0 || h == 0) return;
         track.set(0, 0, w, h);
         mask.rewind();
-        mask.addRoundRect(track, h / 3f, h / 3f, Path.Direction.CW);
-        spentGradient = new LinearGradient(0, 0, Math.max(1, fraction * w), h,
-                new int[] {0xfff387b5, 0xffac7bf5, 0xff7188fc},
-                new float[] {0, .53f, 1}, Shader.TileMode.CLAMP);
+        mask.addRoundRect(track, h * .28f, h * .28f, Path.Direction.CW);
+        float boundary = w * fraction;
+        float seam = Math.min(2f * density, Math.min(boundary, w - boundary) / 3);
+        filledEnd = boundary - seam;
+        remainingStart = boundary + seam;
+        if (filledEnd > 0) {
+            spentGradient = new LinearGradient(0, 0, Math.max(1, filledEnd), h * .18f,
+                    colors(), new float[] {0f, .24f, 1f}, Shader.TileMode.CLAMP);
+        }
+
+        if (remainingStart < w) {
+            int step = Math.max(2, Math.round(6.4f * density));
+            Bitmap tile = Bitmap.createBitmap(step, 2 * step, Bitmap.Config.ARGB_8888);
+            Canvas pattern = new Canvas(tile);
+            paint.setColor(Appearance.mix(theme.raised, theme.muted, theme.light ? .54f : .48f));
+            pattern.drawCircle(step * .25f, step * .5f, density * 1.15f, paint);
+            pattern.drawCircle(step * .75f, step * 1.5f, density * 1.15f, paint);
+            remainingPattern = new BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
+            Matrix offset = new Matrix();
+            offset.setTranslate(remainingStart + step * .25f, (h % step) * .5f);
+            remainingPattern.setLocalMatrix(offset);
+        }
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (spentGradient == null) return;
+        if (track.isEmpty()) return;
         int state = canvas.save();
         canvas.clipPath(mask);
         paint.setColor(theme.raised);
         canvas.drawRect(track, paint);
-        float boundary = track.width() * fraction;
-        float density = getResources().getDisplayMetrics().density;
-        paint.setColor(Appearance.mix(theme.raised, theme.muted, theme.light ? .5f : .42f));
-        float step = 6.4f * density;
-        for (int row = 0; (row + .5f) * step < track.height(); row++) {
-            float y = (row + .5f) * step;
-            for (float x = boundary + step * (.65f + (row % 2) * .5f); x < track.right; x += step) {
-                canvas.drawCircle(x, y, 1.25f * density, paint);
-            }
+        if (remainingStart < track.right) {
+            paint.setShader(remainingPattern);
+            canvas.drawRect(remainingStart, 0, track.right, track.bottom, paint);
         }
-        if (boundary > 0) {
+        if (filledEnd > 0) {
             paint.setShader(spentGradient);
-            canvas.drawRect(0, 0, boundary, track.bottom, paint);
-            paint.setShader(null);
+            canvas.drawRect(0, 0, filledEnd, track.bottom, paint);
         }
+        paint.setShader(null);
         canvas.restoreToCount(state);
+    }
+
+    private int[] colors() {
+        switch (theme) {
+            case DAYBREAK: return new int[] {0xffffbe72, 0xffd5ed72, 0xff64c4ab};
+            case AFTERHOURS: return new int[] {0xffffad77, 0xffeb7eb3, 0xff9a78f5};
+            case COBALT: return new int[] {0xfff387b5, 0xffac7bf5, 0xff7188fc};
+            default: return new int[] {0xffe2ff91, 0xff97db73, 0xff4b9b74};
+        }
     }
 
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {

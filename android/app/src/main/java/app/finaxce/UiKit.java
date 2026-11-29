@@ -67,10 +67,9 @@ final class UiKit {
         input.setInputType(inputType);
         input.setPadding(dp(13), dp(9), dp(13), dp(9));
         input.setOnFocusChangeListener((view, focused) -> {
-            input.setBackground(block(focused ? theme.surface : theme.raised,
-                    focused ? theme.action : theme.line, 15));
+            input.setBackground(block(focused ? theme.surface : theme.raised, 15));
         });
-        input.setBackground(block(theme.raised, theme.line, 15));
+        input.setBackground(block(theme.raised, 15));
         return input;
     }
 
@@ -80,7 +79,7 @@ final class UiKit {
             if (cents > 0 || allowZero) return cents;
             error(field, "Enter an amount greater than zero");
         } catch (IllegalArgumentException exception) {
-            error(field, "Enter a USD amount with up to two decimal places");
+            error(field, "Enter a PKR amount with up to two decimal places");
         }
         return null;
     }
@@ -107,7 +106,7 @@ final class UiKit {
     LinearLayout legendItem(String label, int color) {
         LinearLayout key = row();
         View dot = new View(context);
-        dot.setBackground(block(color, color, 100));
+        dot.setBackground(block(color, 100));
         key.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
         addSpaced(key, text(label, 13, theme.muted, false), WRAP, WRAP, 6);
         return key;
@@ -127,7 +126,7 @@ final class UiKit {
         return view;
     }
 
-    Button button(String value, int color, int fill, int border, int height) {
+    Button button(String value, int color, int fill, int height) {
         Button button = new Button(context);
         button.setAllCaps(false);
         button.setText(value);
@@ -141,20 +140,20 @@ final class UiKit {
         button.setMinWidth(0);
         button.setPadding(dp(11), 0, dp(11), 0);
         Motion.press(button);
-        button.setBackground(touch(fill, border, 10));
+        button.setBackground(touch(fill, 10));
         return button;
     }
 
     LinearLayout card() {
         LinearLayout card = column();
         card.setPadding(dp(18), dp(17), dp(18), dp(17));
-        card.setBackground(block(theme.surface, theme.line, 25));
+        card.setBackground(block(theme.surface, 25));
         return card;
     }
 
     FrameLayout tile(String icon, int color, int fill, int size, int radius) {
         FrameLayout tile = new FrameLayout(context);
-        tile.setBackground(block(fill, fill, radius));
+        tile.setBackground(block(fill, radius));
         int glyph = Math.min(size - 8, 21);
         tile.addView(new Art.Icon(context, icon, color), new FrameLayout.LayoutParams(dp(glyph), dp(glyph), Gravity.CENTER));
         return tile;
@@ -163,7 +162,7 @@ final class UiKit {
     void styleChoice(Button button, boolean selected) {
         int fill = selected ? theme.accent : theme.raised;
         button.setTextColor(selected ? theme.onAccent : theme.muted);
-        button.setBackground(touch(fill, selected ? fill : theme.line, 14));
+        button.setBackground(touch(fill, 14));
         button.setSelected(selected);
     }
 
@@ -191,17 +190,16 @@ final class UiKit {
         return divider;
     }
 
-    GradientDrawable block(int fill, int border, int radius) {
+    GradientDrawable block(int fill, int radius) {
         GradientDrawable shape = new GradientDrawable();
         shape.setColor(fill);
         shape.setCornerRadius(dp(radius));
-        if (fill != border) shape.setStroke(dp(1), border);
         return shape;
     }
 
-    RippleDrawable touch(int fill, int border, int radius) {
-        return new RippleDrawable(ColorStateList.valueOf(Appearance.alpha(theme.action, 55)), block(fill, border, radius),
-                block(Color.WHITE, Color.WHITE, radius));
+    RippleDrawable touch(int fill, int radius) {
+        return new RippleDrawable(ColorStateList.valueOf(Appearance.alpha(theme.action, 55)), block(fill, radius),
+                block(Color.WHITE, radius));
     }
 
     LinearLayout.LayoutParams weighted(int left) {

@@ -1,6 +1,5 @@
 package app.finaxce;
 
-import android.animation.ValueAnimator;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
@@ -43,7 +42,7 @@ final class LedgerRows {
             setGravity(Gravity.CENTER_VERTICAL);
             setMinimumHeight(ui.dp(67));
             setPadding(ui.dp(detailed ? 12 : 1), ui.dp(7), ui.dp(detailed ? 12 : 1), ui.dp(7));
-            setBackground(ui.touch(ui.theme.surface, detailed ? ui.theme.line : ui.theme.surface, detailed ? 18 : 10));
+            setBackground(ui.touch(ui.theme.surface, detailed ? 18 : 10));
             setFocusable(true);
             setOnClickListener(view -> {
                 if (bound != null) edit.accept(bound);
@@ -78,7 +77,7 @@ final class LedgerRows {
             if (oldCategory != entry.category) {
                 oldCategory = entry.category;
                 tile.removeAllViews();
-                tile.setBackground(ui.block(ui.mutedTile(entry.category.color), ui.mutedTile(entry.category.color), 12));
+                tile.setBackground(ui.block(ui.mutedTile(entry.category.color), 12));
                 tile.addView(new Art.Icon(ui.context, entry.category.icon, ui.theme.categoryInk(entry.category.color)),
                         new FrameLayout.LayoutParams(ui.dp(21), ui.dp(21), Gravity.CENTER));
             }
@@ -164,7 +163,4 @@ final class LedgerRows {
         }
     }
 
-    static int flingVelocity(int velocity) {
-        return ValueAnimator.areAnimatorsEnabled() ? Math.round(velocity * .92f) : velocity;
-    }
 }

@@ -82,10 +82,11 @@ public final class MainActivity extends Activity {
     private String search = "";
     private int transactionType = 0;
     private Ledger.Account transactionAccount;
-    private boolean showBalance = true;
+    private boolean showBalance;
     private boolean storageReadable = true;
 
     @Override protected void onCreate(Bundle savedState) {
+        setTheme(R.style.Theme_Finaxce);
         super.onCreate(savedState);
         store = new LedgerStore(this);
         try {
@@ -104,7 +105,7 @@ public final class MainActivity extends Activity {
             transactionType = savedState.getInt("transactionType");
             String account = savedState.getString("transactionAccount");
             transactionAccount = account == null ? null : Ledger.Account.valueOf(account);
-            showBalance = savedState.getBoolean("showBalance", true);
+            showBalance = savedState.getBoolean("showBalance", false);
         }
 
         appearanceSettings = getSharedPreferences("appearance", MODE_PRIVATE);
@@ -140,6 +141,7 @@ public final class MainActivity extends Activity {
             }
         }
         render(viewports.get(page), 0);
+        if (savedState == null) LaunchScene.show(shell, ui);
         if (startupNotice != null) toast(startupNotice);
     }
 
@@ -217,11 +219,7 @@ public final class MainActivity extends Activity {
                 layout.scrollToPositionWithOffset(Math.max(0, index), saved.offset);
             }
         } else {
-            ScrollView scroll = new ScrollView(ui.context) {
-                @Override public void fling(int velocityY) {
-                    super.fling(LedgerRows.flingVelocity(velocityY));
-                }
-            };
+            ScrollView scroll = new ScrollView(ui.context);
             pageScroll = scroll;
             scroll.setClipToPadding(false);
             scroll.setVerticalScrollBarEnabled(false);
@@ -302,9 +300,8 @@ public final class MainActivity extends Activity {
         LinearLayout brandRow = ui.row();
         int ink = hero ? appearance.heroInk : appearance.ink;
         int control = hero ? Appearance.alpha(appearance.heroBase, 224) : appearance.surface;
-        int stroke = hero ? Appearance.alpha(appearance.heroMuted, 80) : appearance.line;
-        FrameLayout badge = ui.tile("brand", appearance.onAccent, appearance.accent, 31, 11);
-        brandRow.addView(badge, new LinearLayout.LayoutParams(ui.dp(31), ui.dp(31)));
+        View badge = LaunchScene.mark(ui);
+        brandRow.addView(badge, new LinearLayout.LayoutParams(ui.dp(35), ui.dp(35)));
         TextView brand = ui.text("finaxce.", 23, ink, true);
         brand.setTypeface(typography.bold);
         brand.setLetterSpacing(-.065f);
@@ -318,16 +315,15 @@ public final class MainActivity extends Activity {
         if (ledger.demo && storageReadable) {
             int demoText = hero ? appearance.heroInk : appearance.muted;
             int demoFill = hero ? control : Color.TRANSPARENT;
-            int demoLine = hero ? stroke : Color.TRANSPARENT;
             if (getResources().getConfiguration().fontScale > 1.4f) {
                 FrameLayout demo = ui.tile("info", demoText, demoFill, 48, 16);
-                demo.setBackground(ui.touch(demoFill, demoLine, 16));
+                demo.setBackground(ui.touch(demoFill, 16));
                 demo.setContentDescription("Demo data");
                 demo.setFocusable(true);
                 demo.setOnClickListener(view -> confirmRemoveDemo());
                 brandRow.addView(demo, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
             } else {
-                Button demo = ui.button("Demo data", demoText, demoFill, demoLine, 48);
+                Button demo = ui.button("Demo data", demoText, demoFill, 48);
                 demo.setOnClickListener(view -> confirmRemoveDemo());
                 brandRow.addView(demo, new LinearLayout.LayoutParams(WRAP, WRAP));
             }
@@ -335,7 +331,7 @@ public final class MainActivity extends Activity {
 
         FrameLayout palette = ui.tile("palette", ink, control, 48, 16);
         palette.setContentDescription("Change theme. Current theme " + appearance.label);
-        palette.setBackground(ui.touch(control, stroke, 16));
+        palette.setBackground(ui.touch(control, 16));
         palette.setFocusable(true);
         palette.setOnClickListener(view -> {
             hideKeyboard();
@@ -353,15 +349,16 @@ public final class MainActivity extends Activity {
             toast("Could not save the theme.");
             return;
         }
-        if (themeOverlay != null) themeOverlay.stop();
         if (notice != null) {
             shell.removeView(notice);
             notice = null;
         }
 
+        Bitmap snapshot = ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0
+                ? ThemeScenes.capture(shell) : null;
+        if (themeOverlay != null) themeOverlay.stop();
         ThemeScenes.Reveal reveal = null;
-        if (ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0) {
-            Bitmap snapshot = ThemeScenes.capture(shell);
+        if (snapshot != null) {
             int[] layerOrigin = new int[2];
             shell.getLocationOnScreen(layerOrigin);
             previewOrigin[0] -= layerOrigin[0];
@@ -408,15 +405,12 @@ public final class MainActivity extends Activity {
 
     private void buildOverview(LinearLayout screen) {
         DashboardCards cards = new DashboardCards(ui, pictures, ledger, month, today, showBalance);
-        ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), () -> {
-            showBalance = !showBalance;
-            render();
-        }), MATCH, WRAP, 0);
+        ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), visible -> showBalance = visible), MATCH, WRAP, 0);
         ui.addBelow(screen, cards.cashFlow(range, selected -> range = selected), MATCH, WRAP, 15);
 
         LinearLayout recent = ui.card();
         LinearLayout heading = ui.sectionHeader("Recent transactions");
-        Button seeAll = ui.button("View all", appearance.action, appearance.surface, appearance.surface, 48);
+        Button seeAll = ui.button("View all", appearance.action, appearance.surface, 48);
         seeAll.setOnClickListener(view -> showTransactions(null));
         heading.addView(seeAll);
         recent.addView(heading);
@@ -433,7 +427,7 @@ public final class MainActivity extends Activity {
     }
 
     private void addMonthPicker(LinearLayout screen) {
-        Button picker = ui.button(month.format(Ledger.MONTH) + "  ▾", appearance.ink, appearance.surface, appearance.line, 48);
+        Button picker = ui.button(month.format(Ledger.MONTH) + "  ▾", appearance.ink, appearance.surface, 48);
         picker.setContentDescription("Reporting month, " + month.format(Ledger.MONTH));
         picker.setOnClickListener(view -> {
             TreeSet<YearMonth> options = new TreeSet<>(Comparator.reverseOrder());
@@ -451,11 +445,7 @@ public final class MainActivity extends Activity {
     }
 
     private RecyclerView buildTransactions() {
-        RecyclerView list = new RecyclerView(ui.context) {
-            @Override public boolean fling(int velocityX, int velocityY) {
-                return super.fling(velocityX, LedgerRows.flingVelocity(velocityY));
-            }
-        };
+        RecyclerView list = new RecyclerView(ui.context);
         list.setLayoutManager(new LinearLayoutManager(ui.context));
         list.setItemAnimator(null);
         list.setClipToPadding(false);
@@ -574,7 +564,7 @@ public final class MainActivity extends Activity {
             titleSpace.setMarginStart(ui.dp(9));
             heading.addView(title, titleSpace);
 
-            Button edit = ui.button(limit == 0 ? "Set limit" : "Edit", appearance.action, appearance.raised, appearance.line, 48);
+            Button edit = ui.button(limit == 0 ? "Set limit" : "Edit", appearance.action, appearance.raised, 48);
             edit.setContentDescription("Edit " + category.label + " budget");
             edit.setOnClickListener(view -> editBudget(category));
             heading.addView(edit);
@@ -606,7 +596,7 @@ public final class MainActivity extends Activity {
 
     private void buildAccounts(LinearLayout screen) {
         LinearLayout total = ui.card();
-        total.setBackground(ui.block(appearance.raised, appearance.line, 25));
+        total.setBackground(ui.block(appearance.raised, 25));
         total.addView(ui.sectionHeader("Combined balance"));
         TextView balance = ui.text(Ledger.money(ledger.balance(today)), 38, appearance.ink, true);
         balance.setLetterSpacing(-.064f);
@@ -624,7 +614,7 @@ public final class MainActivity extends Activity {
             panel.addView(header);
 
             ui.addBelow(panel, ui.text(Ledger.money(ledger.balance(account, today)), 26, appearance.ink, true), MATCH, WRAP, 10);
-            Button transactions = ui.button("View transactions", appearance.action, appearance.raised, appearance.line, 44);
+            Button transactions = ui.button("View transactions", appearance.action, appearance.raised, 44);
             transactions.setOnClickListener(view -> showTransactions(account));
             ui.addBelow(panel, transactions, WRAP, ui.dp(44), 12);
             ui.addBelow(screen, panel, MATCH, WRAP, 12);
@@ -657,7 +647,7 @@ public final class MainActivity extends Activity {
         EditText amount = ui.input("0.00", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         long limit = ledger.limit(selected, category);
         if (limit != 0) amount.setText(BigDecimal.valueOf(limit, 2).toPlainString());
-        ui.addBelow(layout, ui.labeled("Monthly limit (USD)", amount), MATCH, WRAP, 12);
+        ui.addBelow(layout, ui.labeled("Monthly limit (PKR)", amount), MATCH, WRAP, 12);
         Panels.Surface dialog = new Panels.Surface(ui, category.label + " budget", layout, true);
         dialog.action("Cancel", false, false, dialog::dismiss);
         dialog.action("Save", true, false, () -> {
@@ -705,7 +695,7 @@ public final class MainActivity extends Activity {
         if (notice != null) shell.removeView(notice);
         TextView next = ui.text(message, 14, appearance.ink, true);
         next.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
-        next.setBackground(ui.block(appearance.surface, appearance.line, 19));
+        next.setBackground(ui.block(appearance.surface, 19));
         next.setElevation(ui.dp(4));
         next.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);

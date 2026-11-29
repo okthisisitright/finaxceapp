@@ -21,11 +21,10 @@ final class ThemeScenes {
     private ThemeScenes() {}
 
     static final class Backdrop extends View {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Rect bounds = new Rect();
         private Appearance theme;
-        private Shader base;
-        private Shader upper;
-        private Shader lower;
+        private Bitmap shade;
 
         Backdrop(Context context, Appearance theme) {
             super(context);
@@ -46,6 +45,10 @@ final class ThemeScenes {
 
         private void shape(int width, int height) {
             if (width == 0 || height == 0) return;
+            bounds.set(0, 0, width, height);
+            float scale = Math.min(1f, 560f / Math.max(width, height));
+            width = Math.max(1, Math.round(width * scale));
+            height = Math.max(1, Math.round(height * scale));
             int high;
             int low;
             int foot;
@@ -70,27 +73,27 @@ final class ThemeScenes {
                     low = 0x68788b42;
                     foot = 0xff1c3226;
             }
-            base = new LinearGradient(0, 0, width * .23f, height,
+            shade = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            shade.setHasAlpha(false);
+            Canvas scene = new Canvas(shade);
+            layer(scene, new LinearGradient(0, 0, width * .23f, height,
                     new int[] {theme.background, theme.background, foot},
-                    new float[] {0, .44f, 1}, Shader.TileMode.CLAMP);
-            upper = new RadialGradient(width * .84f, height * .045f, width * 1.05f,
-                    high, Appearance.alpha(high, 0), Shader.TileMode.CLAMP);
-            lower = new RadialGradient(width * .15f, height * .85f, width * 1.32f,
-                    low, Appearance.alpha(low, 0), Shader.TileMode.CLAMP);
-        }
-
-        @Override protected void onDraw(Canvas canvas) {
-            canvas.drawColor(theme.background);
-            if (base == null) return;
-            layer(canvas, base);
-            layer(canvas, upper);
-            layer(canvas, lower);
+                    new float[] {0, .44f, 1}, Shader.TileMode.CLAMP), width, height);
+            layer(scene, new RadialGradient(width * .84f, height * .045f, width * 1.05f,
+                    high, Appearance.alpha(high, 0), Shader.TileMode.CLAMP), width, height);
+            layer(scene, new RadialGradient(width * .15f, height * .85f, width * 1.32f,
+                    low, Appearance.alpha(low, 0), Shader.TileMode.CLAMP), width, height);
             paint.setShader(null);
         }
 
-        private void layer(Canvas canvas, Shader shader) {
+        @Override protected void onDraw(Canvas canvas) {
+            if (shade == null) canvas.drawColor(theme.background);
+            else canvas.drawBitmap(shade, null, bounds, paint);
+        }
+
+        private void layer(Canvas canvas, Shader shader, int width, int height) {
             paint.setShader(shader);
-            canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+            canvas.drawRect(0, 0, width, height, paint);
         }
     }
 
@@ -119,6 +122,7 @@ final class ThemeScenes {
         private float originX;
         private float originY;
         private float radius;
+        private float cobaltTilt;
 
         Reveal(Context context, Bitmap picture, Appearance destination, int[] origin) {
             super(context);
@@ -134,6 +138,7 @@ final class ThemeScenes {
             originX = Math.max(0, Math.min(width, origin[0]));
             originY = Math.max(0, Math.min(height, origin[1]));
             radius = (float) Math.hypot(Math.max(originX, width - originX), Math.max(originY, height - originY)) + 2;
+            cobaltTilt = Math.min(width * .33f, height * .19f);
             if (pixelOrder != null) {
                 for (int i = 0; i < pixelOrder.length; i++) {
                     float x = (i % COLUMNS + .5f) * width / COLUMNS;
@@ -146,8 +151,8 @@ final class ThemeScenes {
 
         void start(Runnable end) {
             motion = ValueAnimator.ofFloat(0, 1);
-            motion.setDuration(destination == Appearance.AFTERHOURS ? 520
-                    : destination == Appearance.CANOPY ? 440 : 470);
+            motion.setDuration(destination == Appearance.CANOPY ? 440
+                    : destination == Appearance.DAYBREAK ? 470 : 520);
             motion.setInterpolator(new PathInterpolator(.3f, .05f, .2f, 1f));
             motion.addUpdateListener(value -> {
                 progress = (float) value.getAnimatedValue();
@@ -171,6 +176,8 @@ final class ThemeScenes {
             float height = getHeight();
             opening.rewind();
             float edge = 0;
+            float cobaltTop = 0;
+            float cobaltBottom = 0;
             switch (destination) {
                 case CANOPY:
                     opening.addCircle(originX, originY, radius * progress, Path.Direction.CW);
@@ -193,8 +200,16 @@ final class ThemeScenes {
                     }
                     break;
                 case COBALT:
-                    edge = width * (1 - progress);
-                    opening.addRect(edge, 0, width, height, Path.Direction.CW);
+                    // Two angled glass edges peel away from the picker.
+                    float pivot = Math.max(height * .23f, Math.min(height * .77f, originY));
+                    float travel = (Math.max(pivot, height - pivot) + cobaltTilt) * progress;
+                    cobaltTop = pivot - travel + cobaltTilt;
+                    cobaltBottom = pivot + travel + cobaltTilt;
+                    opening.moveTo(0, cobaltTop);
+                    opening.lineTo(width, cobaltTop - 2 * cobaltTilt);
+                    opening.lineTo(width, cobaltBottom - 2 * cobaltTilt);
+                    opening.lineTo(0, cobaltBottom);
+                    opening.close();
                     break;
             }
             int saved = canvas.save();
@@ -202,11 +217,25 @@ final class ThemeScenes {
             paint.setColor(Color.WHITE);
             canvas.drawBitmap(picture, null, bounds, paint);
             canvas.restoreToCount(saved);
-            if (destination == Appearance.COBALT || destination == Appearance.DAYBREAK) {
+            if (destination == Appearance.COBALT) {
+                float density = getResources().getDisplayMetrics().density;
+                int light = (int) (104 * Math.sin(Math.PI * progress));
+                drawCobaltEdges(canvas, width, cobaltTop, cobaltBottom, density * 11,
+                        Appearance.alpha(0xff459bff, light / 3));
+                drawCobaltEdges(canvas, width, cobaltTop, cobaltBottom, density * 1.5f,
+                        Appearance.alpha(0xffd9edff, light));
+            } else if (destination == Appearance.DAYBREAK) {
                 paint.setColor(Appearance.alpha(destination.accent, (int) (85 * Math.sin(Math.PI * progress))));
                 paint.setStrokeWidth(getResources().getDisplayMetrics().density * 8f);
-                canvas.drawLine(destination == Appearance.DAYBREAK ? edge + height * .42f : edge, 0, edge, height, paint);
+                canvas.drawLine(edge + height * .42f, 0, edge, height, paint);
             }
+        }
+
+        private void drawCobaltEdges(Canvas canvas, float width, float top, float bottom, float stroke, int color) {
+            paint.setColor(color);
+            paint.setStrokeWidth(stroke);
+            canvas.drawLine(0, top, width, top - 2 * cobaltTilt, paint);
+            canvas.drawLine(0, bottom, width, bottom - 2 * cobaltTilt, paint);
         }
     }
 }

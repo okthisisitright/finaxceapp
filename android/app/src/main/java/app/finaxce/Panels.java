@@ -56,14 +56,14 @@ final class Panels {
             requestWindowFeature(Window.FEATURE_NO_TITLE);
             setCanceledOnTouchOutside(true);
             panel = ui.column();
-            panel.setBackground(ui.block(ui.theme.surface, ui.theme.line, 29));
+            panel.setBackground(ui.block(ui.theme.surface, 29));
             panel.setPadding(ui.dp(17), ui.dp(10), ui.dp(17), ui.dp(15));
             panel.setFocusableInTouchMode(true);
 
             if (bottom) {
                 View handle = new View(ui.context);
                 handle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-                handle.setBackground(ui.block(ui.theme.line, ui.theme.line, 4));
+                handle.setBackground(ui.block(ui.theme.line, 4));
                 LinearLayout.LayoutParams grip = new LinearLayout.LayoutParams(ui.dp(30), ui.dp(3));
                 grip.gravity = Gravity.CENTER_HORIZONTAL;
                 grip.bottomMargin = ui.dp(7);
@@ -72,7 +72,7 @@ final class Panels {
 
             LinearLayout heading = ui.sectionHeader(title);
             FrameLayout close = ui.tile("close", ui.theme.ink, ui.theme.raised, 48, 16);
-            close.setBackground(ui.touch(ui.theme.raised, ui.theme.line, 16));
+            close.setBackground(ui.touch(ui.theme.raised, 16));
             close.setContentDescription("Close " + title);
             close.setFocusable(true);
             close.setOnClickListener(view -> dismiss());
@@ -120,7 +120,7 @@ final class Panels {
             int fill = danger ? ui.theme.danger : primary ? ui.theme.accent : ui.theme.raised;
             int foreground = danger ? (ui.theme.light ? Color.WHITE : 0xff31171c)
                     : primary ? ui.theme.onAccent : ui.theme.ink;
-            Button button = ui.button(label, foreground, fill, primary || danger ? fill : ui.theme.line, 48);
+            Button button = ui.button(label, foreground, fill, 48);
             button.setOnClickListener(view -> callback.run());
             footer.addView(button, ui.weighted(footer.getChildCount() == 0 ? 0 : 8));
             footer.setVisibility(View.VISIBLE);
@@ -175,7 +175,7 @@ final class Panels {
     }
 
     static <T> Button choiceField(UiKit ui, String title, List<T> options, T selected, Consumer<T> changed) {
-        Button button = ui.button("", ui.theme.ink, ui.theme.raised, ui.theme.line, 48);
+        Button button = ui.button("", ui.theme.ink, ui.theme.raised, 48);
         button.setCompoundDrawablesRelative(null, null, chevron(ui), null);
         button.setCompoundDrawablePadding(ui.dp(5));
         button.setTextSize(13);
@@ -229,7 +229,7 @@ final class Panels {
         Surface sheet = new Surface(ui, title, list, true);
         for (T option : options) {
             boolean active = option.equals(selected);
-            Button row = ui.button(option.toString(), ui.theme.ink, ui.theme.raised, ui.theme.line, 48);
+            Button row = ui.button(option.toString(), ui.theme.ink, ui.theme.raised, 48);
             row.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             ui.styleChoice(row, active);
             row.setContentDescription(option.toString());
@@ -260,7 +260,7 @@ final class Panels {
                 row = ui.row();
                 ui.addBelow(months, row, MATCH, WRAP, 6);
             }
-            Button button = ui.button(option.format(SHORT_MONTH), ui.theme.ink, ui.theme.raised, ui.theme.line, 48);
+            Button button = ui.button(option.format(SHORT_MONTH), ui.theme.ink, ui.theme.raised, 48);
             ui.styleChoice(button, option.equals(selected));
             button.setContentDescription(option.format(Ledger.MONTH));
             button.setOnClickListener(view -> {
@@ -309,7 +309,7 @@ final class Panels {
             LinearLayout header = ui.row();
             Button previous = arrow("‹", "Previous month", () -> render(month.minusMonths(1)));
             header.addView(previous, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-            Button title = ui.button(month.format(Ledger.MONTH), ui.theme.ink, ui.theme.raised, ui.theme.line, 48);
+            Button title = ui.button(month.format(Ledger.MONTH), ui.theme.ink, ui.theme.raised, 48);
             title.setContentDescription("Jump to month, " + month.format(Ledger.MONTH));
             title.setOnClickListener(view -> jump(month));
             header.addView(title, ui.weighted(5));
@@ -339,7 +339,7 @@ final class Panels {
         }
 
         private Button arrow(String label, String description, Runnable change) {
-            Button button = ui.button(label, ui.theme.ink, ui.theme.raised, ui.theme.line, 48);
+            Button button = ui.button(label, ui.theme.ink, ui.theme.raised, 48);
             button.setTextSize(22);
             button.setContentDescription(description);
             button.setOnClickListener(view -> change.run());
@@ -347,7 +347,7 @@ final class Panels {
         }
 
         private Button dayButton(LocalDate date) {
-            Button cell = ui.button(Integer.toString(date.getDayOfMonth()), ui.theme.ink, ui.theme.surface, ui.theme.surface, 48);
+            Button cell = ui.button(Integer.toString(date.getDayOfMonth()), ui.theme.ink, ui.theme.surface, 48);
             cell.setPadding(0, 0, 0, 0);
             cell.setContentDescription(date.format(FULL_DATE));
             if (date.equals(selected)) ui.styleChoice(cell, true);

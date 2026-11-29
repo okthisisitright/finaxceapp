@@ -44,15 +44,14 @@ final class ThemePicker {
         boolean selected = choice == ui.theme;
         LinearLayout tile = ui.column();
         tile.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(10));
-        tile.setBackground(ui.touch(selected ? ui.theme.raised : ui.theme.surface,
-                selected ? ui.theme.action : ui.theme.line, 17));
+        tile.setBackground(ui.touch(selected ? ui.theme.raised : ui.theme.surface, 17));
         tile.setFocusable(true);
         tile.setContentDescription(choice.label + ", " + choice.description + (selected ? ", selected" : ""));
         tile.setSelected(selected);
         Motion.press(tile);
 
         FrameLayout artwork = new FrameLayout(ui.context);
-        artwork.setBackground(ui.block(choice.heroBase, choice.heroBase, 12));
+        artwork.setBackground(ui.block(choice.heroBase, 12));
         artwork.setClipToOutline(true);
         artwork.addView(new HeroArt(ui.context, choice, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
         TextView preview = ui.text("Aa", 33, choice.heroInk, true);

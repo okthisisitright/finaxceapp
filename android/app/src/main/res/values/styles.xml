@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launcher_background">#D7F88B</color>
+    <color name="launch_background">#101E18</color>
     <style name="Theme.Finaxce" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowBackground">#101711</item>
@@ -10,6 +10,11 @@
         <item name="android:navigationBarColor">#131D15</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Finaxce.Starting" parent="Theme.Finaxce">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:statusBarColor">@color/launch_background</item>
+        <item name="android:navigationBarColor">@color/launch_background</item>
     </style>
     <style name="WidgetTheme.Daybreak" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#2C6548</item>

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Picture;
 import android.graphics.Path;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -16,6 +17,7 @@ final class Art {
 
     static final class Flow extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Picture drawing = new Picture();
         private final List<Ledger.FlowPoint> points;
         private final float density;
         private final Appearance appearance;
@@ -37,8 +39,17 @@ final class Art {
         }
 
         @Override protected void onDraw(Canvas canvas) {
-            float width = getWidth();
-            float height = getHeight();
+            canvas.drawPicture(drawing);
+        }
+
+        @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            if (width <= 0 || height <= 0) return;
+            Canvas recording = drawing.beginRecording(width, height);
+            plot(recording, width, height);
+            drawing.endRecording();
+        }
+
+        private void plot(Canvas canvas, float width, float height) {
             if (width < 70 * density || height < 60 * density) return;
             float left = 41 * density;
             float right = width - 9 * density;
@@ -79,9 +90,9 @@ final class Art {
         }
 
         private String axisLabel(long cents) {
-            if (cents < 100000) return "$" + cents / 100;
+            if (cents < 100000) return Long.toString(cents / 100);
             long tenths = cents / 10000;
-            return "$" + tenths / 10 + (tenths % 10 == 0 ? "" : "." + tenths % 10) + "k";
+            return Long.toString(tenths / 10) + (tenths % 10 == 0 ? "" : "." + tenths % 10) + "k";
         }
 
         private void drawSeries(Canvas canvas, float[] coordinates, float top, float bottom, long ceiling,
@@ -198,10 +209,6 @@ final class Art {
                 case "close":
                     line(canvas, 6, 6, 18, 18);
                     line(canvas, 18, 6, 6, 18);
-                    break;
-                case "brand":
-                    line(canvas, 3, 18, 8, 6, 12, 14, 16, 6, 21, 18);
-                    line(canvas, 5.5f, 13.3f, 18.5f, 13.3f);
                     break;
                 case "home":
                     line(canvas, 3.5f, 11.5f, 12, 4, 20.5f, 11.5f);

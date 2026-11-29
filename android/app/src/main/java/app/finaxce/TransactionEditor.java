@@ -41,7 +41,7 @@ final class TransactionEditor {
         if (previous != null) amount.setText(BigDecimal.valueOf(previous.cents, 2).toPlainString());
         LinearLayout categorization = ui.row();
         categorization.setGravity(Gravity.TOP);
-        categorization.addView(ui.labeled("Amount (USD)", amount), ui.weighted(0));
+        categorization.addView(ui.labeled("Amount (PKR)", amount), ui.weighted(0));
         categorization.addView(categoryField, ui.weighted(10));
         ui.addBelow(body, categorization, MATCH, WRAP, 11);
 
@@ -50,7 +50,7 @@ final class TransactionEditor {
                 account[0], selected -> account[0] = selected);
         LocalDate initial = previous == null ? today : previous.date;
         LocalDate[] selectedDate = {initial};
-        Button date = ui.button(initial.format(Ledger.DAY), theme.ink, theme.raised, theme.line, 48);
+        Button date = ui.button(initial.format(Ledger.DAY), theme.ink, theme.raised, 48);
         date.setContentDescription("Change date, " + initial);
         date.setOnClickListener(view -> Panels.date(ui, selectedDate[0], LocalDate.now(), chosen -> {
             selectedDate[0] = chosen;
@@ -95,8 +95,8 @@ final class TransactionEditor {
     private static LinearLayout typeSelector(UiKit ui, Ledger.Category[] category, Runnable updateCategory) {
         Appearance theme = ui.theme;
         LinearLayout types = ui.row();
-        Button expense = ui.button("Expense", theme.muted, theme.raised, theme.line, 48);
-        Button income = ui.button("Income", theme.muted, theme.raised, theme.line, 48);
+        Button expense = ui.button("Expense", theme.muted, theme.raised, 48);
+        Button income = ui.button("Income", theme.muted, theme.raised, 48);
         ui.styleChoice(expense, !category[0].income);
         ui.styleChoice(income, category[0].income);
         expense.setOnClickListener(view -> {
