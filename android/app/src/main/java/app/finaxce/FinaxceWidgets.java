@@ -11,6 +11,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.widget.RemoteViews;
@@ -111,8 +112,10 @@ public final class FinaxceWidgets {
         int width = 432;
         int height = 224;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        bitmap.setHasAlpha(false);
         Canvas canvas = new Canvas(bitmap);
+        Path silhouette = new Path();
+        silhouette.addRoundRect(0, 0, width, height, 28, 28, Path.Direction.CW);
+        canvas.clipPath(silhouette);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         canvas.drawColor(theme.heroBase);
         int flare = Appearance.alpha(theme.heroAccent, 99);
@@ -132,8 +135,10 @@ public final class FinaxceWidgets {
     }
 
     private static Bitmap swatch(int color) {
-        Bitmap bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
-        bitmap.eraseColor(color);
+        Bitmap bitmap = Bitmap.createBitmap(152, 50, Bitmap.Config.ARGB_8888);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(color);
+        new Canvas(bitmap).drawRoundRect(0, 0, 152, 50, 14, 14, paint);
         return bitmap;
     }
 

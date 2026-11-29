@@ -3,15 +3,15 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_surface"
-    android:clipToOutline="true">
+    android:background="@android:color/transparent">
 
     <ImageView
         android:id="@+id/widget_art"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:importantForAccessibility="no"
-        android:scaleType="fitXY" />
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_surface" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -55,12 +55,12 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="6dp"
-                android:layout_weight="1"
-                android:background="@drawable/widget_action" android:clipToOutline="true">
+                android:layout_weight="1">
 
                 <ImageView android:id="@+id/widget_expense_fill"
                     android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no" android:scaleType="fitXY" />
+                    android:importantForAccessibility="no" android:scaleType="fitXY"
+                    android:src="@drawable/widget_action" />
 
                 <TextView android:id="@+id/widget_expense"
                     android:layout_width="match_parent" android:layout_height="match_parent"
@@ -72,12 +72,12 @@
             <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:background="@drawable/widget_action" android:clipToOutline="true">
+                android:layout_weight="1">
 
                 <ImageView android:id="@+id/widget_income_fill"
                     android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no" android:scaleType="fitXY" />
+                    android:importantForAccessibility="no" android:scaleType="fitXY"
+                    android:src="@drawable/widget_action" />
 
                 <TextView android:id="@+id/widget_income"
                     android:layout_width="match_parent" android:layout_height="match_parent"

@@ -3,12 +3,12 @@
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_surface"
-    android:clipToOutline="true">
+    android:background="@android:color/transparent">
 
     <ImageView android:id="@+id/widget_art"
         android:layout_width="match_parent" android:layout_height="match_parent"
-        android:importantForAccessibility="no" android:scaleType="fitXY" />
+        android:importantForAccessibility="no" android:scaleType="fitXY"
+        android:src="@drawable/widget_surface" />
 
     <LinearLayout
         android:id="@+id/widget_budget_body"
