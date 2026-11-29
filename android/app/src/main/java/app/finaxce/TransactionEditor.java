@@ -19,13 +19,14 @@ import static app.finaxce.UiKit.WRAP;
 final class TransactionEditor {
     private TransactionEditor() {}
 
-    static void show(UiKit ui, Ledger.Entry previous, LocalDate today, Predicate<Ledger.Entry> save,
-                     BiConsumer<Ledger.Entry, Runnable> confirmDelete) {
+    static Panels.Surface show(UiKit ui, Ledger.Entry previous, LocalDate today, boolean startWithIncome,
+                               Predicate<Ledger.Entry> save, BiConsumer<Ledger.Entry, Runnable> confirmDelete) {
         Appearance theme = ui.theme;
         LinearLayout body = ui.column();
         body.setFocusableInTouchMode(true);
 
-        Ledger.Category[] category = {previous == null ? Ledger.Category.FOOD : previous.category};
+        Ledger.Category initialCategory = startWithIncome ? Ledger.Category.SALARY : Ledger.Category.FOOD;
+        Ledger.Category[] category = {previous == null ? initialCategory : previous.category};
         LinearLayout categoryField = ui.column();
         showCategory(ui, categoryField, category);
         body.addView(typeSelector(ui, category, () -> showCategory(ui, categoryField, category)),
@@ -84,6 +85,7 @@ final class TransactionEditor {
             if (save.test(entry)) dialog.dismiss();
         });
         dialog.show();
+        return dialog;
     }
 
     private static void showCategory(UiKit ui, LinearLayout field, Ledger.Category[] category) {

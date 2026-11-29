@@ -20,7 +20,7 @@ final class LaunchScene {
 
     static FrameLayout mark(UiKit ui) {
         FrameLayout frame = new FrameLayout(ui.context);
-        frame.setBackground(ui.block(0xffd9f482, 12));
+        frame.setBackgroundResource(R.drawable.finaxce_mark_background);
         frame.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         frame.addView(mascot(ui), new FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         return frame;
@@ -37,21 +37,21 @@ final class LaunchScene {
         GradientDrawable halo = new GradientDrawable();
         halo.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         halo.setGradientRadius(ui.dp(165));
-        halo.setColors(new int[] {0x8c6a9855, 0x30467050, Color.TRANSPARENT});
+        halo.setColors(new int[] {0x8c8455c8, 0x304b3970, Color.TRANSPARENT});
         glow.setBackground(halo);
         scene.addView(glow, centered(ui, 330));
 
         FrameLayout badge = new FrameLayout(ui.context);
-        badge.setBackground(ui.block(0xffd9f482, 41));
+        badge.setBackground(ui.block(0xff794ce5, 41));
         badge.setClipToOutline(true);
         View burst = new View(ui.context);
-        burst.setBackgroundResource(R.drawable.finaxce_burst);
+        burst.setBackgroundResource(R.drawable.finaxce_mark_background);
         badge.addView(burst, centered(ui, 206));
         ImageView mascot = mascot(ui);
         badge.addView(mascot, centered(ui, 132));
         scene.addView(badge, centered(ui, 146));
 
-        TextView brand = ui.text("finaxce.", 31, 0xfff2fae9, true);
+        TextView brand = ui.text("finaxce.", 31, 0xfff5ebff, true);
         brand.setLetterSpacing(-.07f);
         scene.addView(brand, new FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER));
 

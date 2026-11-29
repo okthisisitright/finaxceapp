@@ -24,6 +24,7 @@ import java.util.Random;
 
 final class HeroArt extends View {
     static final class Pictures {
+        final ThemeGallery gallery = new ThemeGallery();
         private final EnumMap<Appearance, Bitmap> images = new EnumMap<>(Appearance.class);
         private final LruCache<String, Bitmap> scenes = new LruCache<String, Bitmap>(8 * 1024 * 1024) {
             @Override protected int sizeOf(String key, Bitmap value) {
@@ -86,9 +87,15 @@ final class HeroArt extends View {
         scene.setHasAlpha(false);
         Canvas recording = new Canvas(scene);
         recording.scale((float) scene.getWidth() / w, (float) scene.getHeight() / h);
-        picture = pictures.get(getContext(), appearance);
-        prepareScene(w, h);
-        drawScene(recording);
+        if (ThemeGallery.hasArtwork(appearance)) {
+            pictures.gallery.draw(getContext(), recording, appearance, ThemeGallery.Scene.HERO, w, h);
+            fill(recording, texture);
+            paint.setShader(null);
+        } else {
+            picture = pictures.get(getContext(), appearance);
+            prepareScene(w, h);
+            drawScene(recording);
+        }
         pictures.scenes.put(key, scene);
         contours.clear();
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="launch_background">#101E18</color>
+    <color name="launch_background">#171023</color>
     <style name="Theme.Finaxce" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowBackground">#101711</item>
@@ -27,5 +27,15 @@
     <style name="WidgetTheme.Cobalt" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#183FAE</item>
         <item name="android:windowBackground">#E9EEF6</item>
+    </style>
+    <style name="WidgetTheme.Mystery" parent="Theme.Finaxce">
+        <item name="android:colorAccent">#FFB6DC</item>
+        <item name="android:colorControlActivated">#FFB6DC</item>
+        <item name="android:windowBackground">#1B1225</item>
+    </style>
+    <style name="WidgetTheme.GridLegends" parent="Theme.Finaxce">
+        <item name="android:colorAccent">#FFBC85</item>
+        <item name="android:colorControlActivated">#FFBC85</item>
+        <item name="android:windowBackground">#171716</item>
     </style>
 </resources>

@@ -226,6 +226,24 @@ final class Ledger {
         return limits.getOrDefault(limitKey(month, category), demo ? category.demoLimit : 0L);
     }
 
+    static final class Budget {
+        final long spent;
+        final long limit;
+
+        Budget(long spent, long limit) {
+            this.spent = spent;
+            this.limit = limit;
+        }
+    }
+
+    Budget monthlyBudget(YearMonth month) {
+        long limit = 0;
+        for (Category category : Category.values()) {
+            if (!category.income) limit += limit(month, category);
+        }
+        return new Budget(totals(month.atDay(1), month.atEndOfMonth()).expenses, limit);
+    }
+
     List<FlowPoint> flow(YearMonth month, String range, LocalDate today) {
         List<FlowPoint> points = new ArrayList<>();
         if (range.equals("3M")) {

@@ -22,7 +22,7 @@ final class ThemePicker {
         for (int index = 0; index < themes.length; index += 2) {
             LinearLayout row = ui.row();
             row.setGravity(Gravity.TOP);
-            for (int column = 0; column < 2; column++) {
+            for (int column = 0; column < 2 && index + column < themes.length; column++) {
                 Appearance choice = themes[index + column];
                 View card = tile(ui, choice, pictures);
                 card.setOnClickListener(view -> {
@@ -46,19 +46,28 @@ final class ThemePicker {
         tile.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(10));
         tile.setBackground(ui.touch(selected ? ui.theme.raised : ui.theme.surface, 17));
         tile.setFocusable(true);
-        tile.setContentDescription(choice.label + ", " + choice.description + (selected ? ", selected" : ""));
+        String description = choice == Appearance.MYSTERY ? choice.label : choice.label + ", " + choice.description;
+        tile.setContentDescription(description + (selected ? ", selected" : ""));
         tile.setSelected(selected);
         Motion.press(tile);
 
         FrameLayout artwork = new FrameLayout(ui.context);
         artwork.setBackground(ui.block(choice.heroBase, 12));
         artwork.setClipToOutline(true);
-        artwork.addView(new HeroArt(ui.context, choice, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
-        TextView preview = ui.text("Aa", 33, choice.heroInk, true);
+        boolean mystery = choice == Appearance.MYSTERY;
+        if (mystery) {
+            artwork.setBackground(ThemeGallery.backdrop(choice, ui.dp(12)));
+        } else {
+            artwork.addView(new HeroArt(ui.context, choice, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
+        }
+        TextView preview = ui.text(mystery ? "???" : "Aa", 33, choice.heroInk, true);
         if (choice.serifBalance) preview.setTypeface(ui.type.display);
-        FrameLayout.LayoutParams textSpace = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START | Gravity.BOTTOM);
-        textSpace.setMarginStart(ui.dp(9));
-        textSpace.bottomMargin = ui.dp(7);
+        FrameLayout.LayoutParams textSpace = new FrameLayout.LayoutParams(WRAP, WRAP,
+                mystery ? Gravity.CENTER : Gravity.START | Gravity.BOTTOM);
+        if (!mystery) {
+            textSpace.setMarginStart(ui.dp(9));
+            textSpace.bottomMargin = ui.dp(7);
+        }
         artwork.addView(preview, textSpace);
         if (selected) {
             FrameLayout mark = ui.tile("check", choice.onAccent, choice.accent, 23, 20);

@@ -6,7 +6,11 @@ Finaxce is an Android app for tracking transactions, cash flow, monthly category
 
 Download [Finaxce.apk](https://github.com/okthisisitright/finaxceapp/raw/refs/heads/codex/android-app/Finaxce.apk) and open it on Android. Install the update over the previous signed APK to keep your transactions, budgets, and theme.
 
-Tap the eye beside Income and Expenses to reveal the Overview balance and monthly totals. Amounts use Pakistani rupees (PKR). The update keeps the numeric value of every saved amount. Change the reporting period in **Budgets** to update both screens. Drag the tab pill across the dock to switch screens, or tap the center **+** to add an expense or income. Tap the palette button to select **Canopy**, **Daybreak**, **Afterhours**, or **Cobalt**. Use **Demo data** to remove sample entries and preserve the records and budget limits you added.
+Tap the eye beside Income and Expenses to reveal the Overview balance and monthly totals. Amounts use Pakistani rupees (PKR). The update keeps the numeric value of every saved amount. Change the reporting period in **Budgets** to update both screens. Drag the tab pill across the dock to switch screens, or tap the center **+** to add an expense or income. Tap the palette button to select **Canopy**, **Daybreak**, **Afterhours**, **Cobalt**, **???**, or **Grid Legends**. Use **Demo data** to remove sample entries and preserve the records and budget limits you added.
+
+## Home-screen widgets
+
+Long-press a blank spot on your Android home screen and choose **Widgets**. Add **Quick add** for separate Expense and Income buttons, or add **Budget pulse** to see this month's budget usage and open Budgets. Budget pulse shows a percentage on the home screen. Both widgets follow the current app theme.
 
 ## Build from source
 

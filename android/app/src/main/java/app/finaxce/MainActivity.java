@@ -2,6 +2,7 @@ package app.finaxce;
 
 import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
@@ -74,6 +75,7 @@ public final class MainActivity extends Activity {
     private ScrollView pageScroll;
     private RecyclerView activityList;
     private TextView notice;
+    private Panels.Surface transactionEditor;
     private String startupNotice;
     private final EnumMap<Page, Viewport> viewports = new EnumMap<>(Page.class);
     private Page page = Page.OVERVIEW;
@@ -141,8 +143,38 @@ public final class MainActivity extends Activity {
             }
         }
         render(viewports.get(page), 0);
-        if (savedState == null) LaunchScene.show(shell, ui);
+        if (!handleWidgetAction(getIntent()) && savedState == null) LaunchScene.show(shell, ui);
         if (startupNotice != null) toast(startupNotice);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleWidgetAction(intent);
+    }
+
+    private boolean handleWidgetAction(Intent intent) {
+        if (intent == null) return false;
+        String action = intent.getAction();
+        if (FinaxceWidgets.EXPENSE.equals(action) || FinaxceWidgets.INCOME.equals(action)) {
+            setIntent(new Intent(intent).setAction(null));
+            shell.post(() -> editTransaction(null, FinaxceWidgets.INCOME.equals(action)));
+            return true;
+        }
+        if (FinaxceWidgets.BUDGET.equals(action)) {
+            setIntent(new Intent(intent).setAction(null));
+            shell.post(() -> {
+                YearMonth current = YearMonth.now();
+                if (!current.equals(month)) {
+                    month = current;
+                    viewports.remove(Page.BUDGETS);
+                    if (page == Page.BUDGETS) render(null, 0);
+                }
+                navigate(Page.BUDGETS);
+            });
+            return true;
+        }
+        return false;
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -293,6 +325,11 @@ public final class MainActivity extends Activity {
                 14, appearance.muted, false);
         date.setLetterSpacing(.015f);
         ui.addBelow(header, date, MATCH, WRAP, 5);
+        if (ThemeGallery.hasArtwork(appearance)) {
+            ThemeGallery.Scene scene = page == Page.TRANSACTIONS ? ThemeGallery.Scene.ACTIVITY
+                    : page == Page.BUDGETS ? ThemeGallery.Scene.BUDGETS : ThemeGallery.Scene.ACCOUNTS;
+            ui.addBelow(header, new ThemeGallery.Band(ui, pictures.gallery, scene), MATCH, ui.dp(74), 11);
+        }
         return header;
     }
 
@@ -372,6 +409,7 @@ public final class MainActivity extends Activity {
         ui = new UiKit(appearance.widgetContext(this), appearance, typography);
         dock = null;
         render(old, 0);
+        FinaxceWidgets.refresh(this, ledger);
         if (reveal != null) {
             ThemeScenes.Reveal active = reveal;
             themeOverlay = active;
@@ -406,6 +444,10 @@ public final class MainActivity extends Activity {
     private void buildOverview(LinearLayout screen) {
         DashboardCards cards = new DashboardCards(ui, pictures, ledger, month, today, showBalance);
         ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), visible -> showBalance = visible), MATCH, WRAP, 0);
+        if (ThemeGallery.hasArtwork(appearance)) {
+            ui.addBelow(screen, new ThemeGallery.Band(ui, pictures.gallery, ThemeGallery.Scene.ENSEMBLE),
+                    MATCH, ui.dp(94), 13);
+        }
         ui.addBelow(screen, cards.cashFlow(range, selected -> range = selected), MATCH, WRAP, 15);
 
         LinearLayout recent = ui.card();
@@ -525,12 +567,9 @@ public final class MainActivity extends Activity {
     private void buildBudgets(LinearLayout screen) {
         addMonthPicker(screen);
         List<Ledger.Category> categories = Ledger.categories(false);
-        long limitTotal = 0;
-        long spentTotal = 0;
-        for (Ledger.Category category : categories) {
-            limitTotal += ledger.limit(month, category);
-            spentTotal += ledger.spent(month, category);
-        }
+        Ledger.Budget budget = ledger.monthlyBudget(month);
+        long limitTotal = budget.limit;
+        long spentTotal = budget.spent;
         long available = limitTotal - spentTotal;
 
         LinearLayout summary = ui.card();
@@ -622,12 +661,21 @@ public final class MainActivity extends Activity {
     }
 
     private void editTransaction(Ledger.Entry previous) {
-        TransactionEditor.show(ui, previous, today, entry -> {
+        editTransaction(previous, false);
+    }
+
+    private void editTransaction(Ledger.Entry previous, boolean startWithIncome) {
+        if (transactionEditor != null && transactionEditor.isShowing()) return;
+        Panels.Surface editor = TransactionEditor.show(ui, previous, LocalDate.now(), startWithIncome, entry -> {
             if (!save(ledger.withEntry(entry))) return false;
             render();
             toast(previous == null ? "Transaction added" : "Transaction updated");
             return true;
         }, this::confirmDelete);
+        transactionEditor = editor;
+        editor.setOnDismissListener(dialog -> {
+            if (transactionEditor == editor) transactionEditor = null;
+        });
     }
 
     private void confirmDelete(Ledger.Entry entry, Runnable closeEditor) {
@@ -678,6 +726,7 @@ public final class MainActivity extends Activity {
             return false;
         }
         ledger = updated;
+        FinaxceWidgets.refresh(this, ledger);
         return true;
     }
 
