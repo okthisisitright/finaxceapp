@@ -8,11 +8,9 @@ import android.view.animation.PathInterpolator;
 
 final class Motion {
     private static final PathInterpolator ENTER = new PathInterpolator(.23f, 1f, .32f, 1f);
-    private static final PathInterpolator MOVE = new PathInterpolator(.77f, 0f, .175f, 1f);
     private static final int PRESS_MS = 120;
     private static final int TAB_MS = 145;
     private static final int CHART_MS = 160;
-    private static final int THEME_MS = 250;
 
     private Motion() {}
 
@@ -47,15 +45,6 @@ final class Motion {
                         ((android.view.ViewGroup) outgoing.getParent()).removeView(outgoing);
                     }
                 }).start();
-    }
-
-    static void revealTheme(View overlay, Runnable complete) {
-        if (!ValueAnimator.areAnimatorsEnabled()) {
-            complete.run();
-            return;
-        }
-        overlay.animate().alpha(0f).setDuration(THEME_MS).setInterpolator(MOVE)
-                .withEndAction(complete).start();
     }
 
     private static void fadeIn(View view, float startAlpha, int duration) {

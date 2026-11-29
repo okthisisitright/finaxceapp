@@ -23,8 +23,4 @@
         <item name="android:colorAccent">#183FAE</item>
         <item name="android:windowBackground">#E9EEF6</item>
     </style>
-    <style name="QuickTransactionAnimation">
-        <item name="android:windowEnterAnimation">@anim/quick_transaction_enter</item>
-        <item name="android:windowExitAnimation">@anim/quick_transaction_exit</item>
-    </style>
 </resources>

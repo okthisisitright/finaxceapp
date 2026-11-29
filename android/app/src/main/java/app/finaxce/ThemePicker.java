@@ -1,13 +1,12 @@
 package app.finaxce;
 
-import android.app.AlertDialog;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 import static app.finaxce.UiKit.MATCH;
 import static app.finaxce.UiKit.WRAP;
@@ -15,14 +14,9 @@ import static app.finaxce.UiKit.WRAP;
 final class ThemePicker {
     private ThemePicker() {}
 
-    static void show(UiKit ui, HeroArt.Pictures pictures, Consumer<Appearance> select) {
-        LinearLayout grid = ui.editorLayout();
-        grid.setPadding(ui.dp(18), ui.dp(8), ui.dp(18), ui.dp(13));
-        AlertDialog dialog = new AlertDialog.Builder(ui.context)
-                .setTitle("App theme")
-                .setView(ui.editorScroll(grid))
-                .setNegativeButton("Close", null)
-                .create();
+    static void show(UiKit ui, HeroArt.Pictures pictures, BiConsumer<Appearance, int[]> select) {
+        LinearLayout grid = ui.column();
+        Panels.Surface dialog = new Panels.Surface(ui, "App theme", grid, true);
 
         Appearance[] themes = Appearance.values();
         for (int index = 0; index < themes.length; index += 2) {
@@ -32,8 +26,12 @@ final class ThemePicker {
                 Appearance choice = themes[index + column];
                 View card = tile(ui, choice, pictures);
                 card.setOnClickListener(view -> {
-                    dialog.dismiss();
-                    select.accept(choice);
+                    int[] origin = new int[2];
+                    card.getLocationOnScreen(origin);
+                    origin[0] += card.getWidth() / 2;
+                    origin[1] += card.getHeight() / 2;
+                    dialog.dismissNow();
+                    select.accept(choice, origin);
                 });
                 row.addView(card, ui.weighted(column == 0 ? 0 : 10));
             }
@@ -70,7 +68,7 @@ final class ThemePicker {
             checkSpace.topMargin = ui.dp(6);
             artwork.addView(mark, checkSpace);
         }
-        tile.addView(artwork, new LinearLayout.LayoutParams(MATCH, ui.dp(75)));
+        tile.addView(artwork, new LinearLayout.LayoutParams(MATCH, ui.dp(90)));
 
         TextView name = ui.text(choice.label, 15, ui.theme.ink, true);
         name.setPadding(ui.dp(4), 0, ui.dp(4), 0);

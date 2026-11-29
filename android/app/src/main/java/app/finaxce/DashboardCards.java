@@ -40,15 +40,24 @@ final class DashboardCards {
         this.showBalance = showBalance;
     }
 
-    View balance(Runnable toggleBalance) {
+    View balance(View brand, int minHeight, Runnable toggleBalance) {
         FrameLayout card = new FrameLayout(ui.context);
         card.setBackground(ui.block(theme.heroBase, theme.heroBase, 29));
         card.setClipToOutline(true);
         card.addView(new HeroArt(ui.context, theme, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout layer = ui.column();
-        layer.setPadding(ui.dp(19), ui.dp(12), ui.dp(19), ui.dp(16));
+        layer.setPadding(ui.dp(19), ui.dp(12), ui.dp(19), ui.dp(17));
+        layer.setMinimumHeight(minHeight);
+        layer.addView(brand, new LinearLayout.LayoutParams(MATCH, WRAP));
 
+        if (!month.equals(YearMonth.from(today))) {
+            TextView period = ui.text(month.format(Ledger.MONTH), 13, theme.heroMuted, true);
+            period.setPadding(ui.dp(9), ui.dp(6), ui.dp(9), ui.dp(6));
+            period.setBackground(ui.block(Appearance.alpha(theme.heroBase, 224), Appearance.alpha(theme.heroMuted, 63), 20));
+            ui.addBelow(layer, period, WRAP, WRAP, 13);
+        }
+        layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), 1f));
         LinearLayout balanceLabel = ui.row();
         TextView label = ui.text("Total balance", 15, theme.heroInk, true);
         ui.markHeading(label);
@@ -82,7 +91,7 @@ final class DashboardCards {
             amount.setText("••••••");
             amount.setContentDescription("Balance hidden");
         }
-        ui.addBelow(layer, amount, MATCH, ui.dp(70), 1);
+        ui.addBelow(layer, amount, MATCH, Math.max(ui.dp(70), Math.round(ui.sp(66) * 1.05f)), 1);
 
         LinearLayout context = ui.row();
         if (showBalance && previous != 0) {
@@ -99,13 +108,14 @@ final class DashboardCards {
         } else if (showBalance) {
             context.addView(ui.text("USD", 13, theme.heroMuted, true));
         }
-        ui.addBelow(layer, context, MATCH, ui.dp(33), 3);
+        ui.addBelow(layer, context, MATCH, WRAP, 3);
+        layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), 1f));
 
         Ledger.Totals amounts = ledger.totals(month.atDay(1), month.atEndOfMonth());
         LinearLayout metrics = ui.row();
         metrics.addView(metric("Income", amounts.income, theme.heroAccent, "in"), ui.weighted(0));
         metrics.addView(metric("Expenses", amounts.expenses, theme.heroPositive, "out"), ui.weighted(9));
-        ui.addBelow(layer, metrics, MATCH, WRAP, 19);
+        ui.addBelow(layer, metrics, MATCH, WRAP, 7);
         card.addView(layer, new FrameLayout.LayoutParams(MATCH, WRAP));
         return card;
     }
@@ -124,7 +134,7 @@ final class DashboardCards {
         TextView money = ui.text(showBalance ? Ledger.money(cents) : "••••", 16, theme.heroInk, true);
         money.setMaxLines(1);
         money.setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
-        ui.addBelow(values, money, MATCH, ui.dp(23), 2);
+        ui.addBelow(values, money, MATCH, Math.max(ui.dp(23), Math.round(ui.sp(17) * 1.22f)), 2);
         LinearLayout.LayoutParams space = new LinearLayout.LayoutParams(0, WRAP, 1f);
         space.setMarginStart(ui.dp(7));
         metric.addView(values, space);

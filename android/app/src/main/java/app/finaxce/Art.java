@@ -165,6 +165,12 @@ final class Art {
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
 
+        void color(int color) {
+            if (paint.getColor() == color) return;
+            paint.setColor(color);
+            invalidate();
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             canvas.save();
@@ -183,6 +189,11 @@ final class Art {
                     break;
                 case "check":
                     line(canvas, 5, 12, 10, 17, 20, 7);
+                    break;
+                case "info":
+                    canvas.drawCircle(12, 12, 8, paint);
+                    canvas.drawCircle(12, 8, .45f, paint);
+                    line(canvas, 12, 11, 12, 16);
                     break;
                 case "close":
                     line(canvas, 6, 6, 18, 18);

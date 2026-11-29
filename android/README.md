@@ -1,17 +1,17 @@
 # Finaxce for Android
 
-Finaxce is a native Android app for tracking transactions, cash flow, monthly category budgets, and account balances. It requires Android 8.0 or newer and stores the ledger on the device.
+Finaxce is an Android app for tracking transactions, cash flow, monthly category budgets, and account balances. It requires Android 8.0 or newer and stores the ledger on the device.
 
 ## Install
 
-Download [Finaxce.apk](https://github.com/okthisisitright/finaxceapp/raw/refs/heads/codex/android-app/Finaxce.apk) and open the downloaded file on Android. The initial workspace has sample data. Use **Demo data** to remove the samples while keeping transactions and budget limits you added.
+Download [Finaxce.apk](https://github.com/okthisisitright/finaxceapp/raw/refs/heads/codex/android-app/Finaxce.apk) and open it on Android. Install the update over the previous signed APK to keep your transactions, budgets, and theme.
 
-Tap the palette button to choose **Canopy**, **Daybreak**, **Afterhours**, or **Cobalt**. The selection is saved on this device. The center **+** opens the transaction editor with expense and income shortcuts. An update installed over the previous signed APK keeps your existing ledger.
-
-The app uses Android Views and platform animation APIs. Theme colors and typography live in `Appearance.java`, dashboard visuals in `DashboardCards.java` and `HeroArt.java`, and motion timing in `Motion.java`. Bundled typefaces are Manrope and Instrument Serif. Their licenses are in `app/src/main/assets/fonts/`.
-
-Motion follows the interaction guidance in Emil Kowalski’s [Apple Design](https://github.com/emilkowalski/skills/blob/main/skills/apple-design/SKILL.md) and [Animate](https://github.com/emilkowalski/skills/blob/main/skills/animate/SKILL.md) skills. The app checks Android’s animator setting before running custom motion.
+The Overview hero shows the balance and monthly totals. Change the reporting period in **Budgets** to update both screens. Drag the tab pill across the dock to switch screens, or tap the center **+** to add an expense or income. Tap the palette button to select **Canopy**, **Daybreak**, **Afterhours**, or **Cobalt**. Use **Demo data** to remove sample entries and preserve the records and budget limits you added.
 
 ## Build from source
 
-Open the `android` directory in Android Studio with Android SDK Platform 35, Gradle 8.10.2, and JDK 17. Run the `app` module or build a development APK with `gradle :app:assembleDebug`. The development APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+Open the `android` directory in Android Studio with JDK 17, Android SDK Platform 35, and Build Tools 35.0.1. The Gradle wrapper pins and verifies Gradle 8.10.2. Run `./gradlew :app:assembleDebug` to build a development APK at `app/build/outputs/apk/debug/app-debug.apk`.
+
+`FinaxceDock` owns tab gestures and uses AndroidX DynamicAnimation. Activity uses RecyclerView to display long transaction histories. The native dialogs in `Panels` provide custom surfaces, and `ThemeScenes` owns the background art and theme transitions. The app respects Android’s animator setting. The fonts and their licenses are bundled in `app/src/main/assets/fonts/`.
+
+Motion references include Emil Kowalski’s [Apple Design](https://github.com/emilkowalski/skills/blob/main/skills/apple-design/SKILL.md) and [Choreograph](https://github.com/emilkowalski/skills/blob/main/skills/choreograph/SKILL.md) skills, as well as the [Android spring animation guide](https://developer.android.com/develop/ui/views/animations/spring-animation).

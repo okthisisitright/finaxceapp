@@ -6,20 +6,16 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.Build;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
 
-import java.util.ArrayList;
-import java.util.List;
 
 final class UiKit {
     static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -35,25 +31,29 @@ final class UiKit {
         this.type = type;
     }
 
-    LinearLayout editorLayout() {
-        LinearLayout layout = column();
-        layout.setPadding(dp(21), dp(9), dp(21), dp(8));
-        return layout;
-    }
-
-    ScrollView editorScroll(LinearLayout layout) {
-        ScrollView scroll = new ScrollView(context);
-        scroll.addView(layout, new ScrollView.LayoutParams(MATCH, WRAP));
-        return scroll;
-    }
-
     LinearLayout labeled(String label, View field) {
         if (field.getId() == View.NO_ID) field.setId(View.generateViewId());
         LinearLayout column = column();
         TextView caption = text(label, 13, theme.ink, true);
         caption.setLabelFor(field.getId());
         column.addView(caption);
-        addBelow(column, field, MATCH, dp(49), 6);
+        addBelow(column, field, MATCH, WRAP, 6);
+        field.setMinimumHeight(dp(49));
+        if (field instanceof EditText) {
+            EditText input = (EditText) field;
+            TextView error = text("", 12, theme.danger, true);
+            error.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            error.setVisibility(View.GONE);
+            addBelow(column, error, MATCH, WRAP, 5);
+            input.setTag(error);
+            input.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence value, int start, int before, int count) {}
+                @Override public void afterTextChanged(Editable value) {
+                    error.setVisibility(View.GONE);
+                }
+            });
+        }
         return column;
     }
 
@@ -65,8 +65,12 @@ final class UiKit {
         input.setTypeface(type.regular);
         input.setHint(placeholder);
         input.setInputType(inputType);
-        input.setPadding(dp(11), dp(8), dp(11), dp(8));
-        input.setBackground(block(theme.raised, theme.line, 13));
+        input.setPadding(dp(13), dp(9), dp(13), dp(9));
+        input.setOnFocusChangeListener((view, focused) -> {
+            input.setBackground(block(focused ? theme.surface : theme.raised,
+                    focused ? theme.action : theme.line, 15));
+        });
+        input.setBackground(block(theme.raised, theme.line, 15));
         return input;
     }
 
@@ -74,49 +78,21 @@ final class UiKit {
         try {
             long cents = Ledger.cents(field.getText().toString().replace(',', '.'));
             if (cents > 0 || allowZero) return cents;
-            field.setError("Enter an amount greater than zero");
+            error(field, "Enter an amount greater than zero");
         } catch (IllegalArgumentException exception) {
-            field.setError("Enter a USD amount with up to two decimal places");
+            error(field, "Enter a USD amount with up to two decimal places");
         }
-        field.requestFocus();
         return null;
     }
 
-    Spinner spinner(List<?> options, int selected, String description) {
-        Spinner spinner = new Spinner(context, Spinner.MODE_DROPDOWN);
-        spinner.setContentDescription(description);
-        spinner.setMinimumHeight(dp(46));
-        attachOptions(spinner, options, selected);
-        return spinner;
-    }
-
-    void attachOptions(Spinner spinner, List<?> options, int selected) {
-        List<String> labels = new ArrayList<>();
-        for (Object option : options) labels.add(option.toString());
-        ArrayAdapter<Object> adapter = new ArrayAdapter<Object>(context, android.R.layout.simple_spinner_item, new ArrayList<>(options)) {
-            @Override public View getView(int position, View convert, android.view.ViewGroup parent) {
-                TextView view = (TextView) super.getView(position, convert, parent);
-                view.setText(labels.get(position));
-                view.setTextSize(14);
-                view.setTypeface(type.medium);
-                view.setTextColor(theme.ink);
-                view.setMaxLines(1);
-                view.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                return view;
-            }
-        };
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
-        spinner.setSelection(Math.max(0, selected));
-    }
-
-    void onSelection(Spinner spinner, java.util.function.IntConsumer action) {
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> parent, View view, int index, long id) {
-                action.accept(index);
-            }
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
-        });
+    void error(EditText field, String message) {
+        if (field.getTag() instanceof TextView) {
+            TextView error = (TextView) field.getTag();
+            error.setText(message);
+            error.setVisibility(View.VISIBLE);
+        }
+        field.requestFocus();
+        field.announceForAccessibility(message);
     }
 
     LinearLayout sectionHeader(String name) {
@@ -244,6 +220,11 @@ final class UiKit {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height);
         params.setMarginStart(dp(margin));
         parent.addView(view, params);
+    }
+
+    float sp(float value) {
+        return android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, value,
+                context.getResources().getDisplayMetrics());
     }
 
     int dp(float value) {
