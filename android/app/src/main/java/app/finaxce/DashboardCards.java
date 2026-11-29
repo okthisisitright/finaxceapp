@@ -78,7 +78,7 @@ final class DashboardCards {
         if (theme.serifBalance) amount.setTypeface(ui.type.display);
         amount.setLetterSpacing(theme.serifBalance ? -.026f : -.06f);
         amount.setMaxLines(1);
-        amount.setAutoSizeTextTypeUniformWithConfiguration(24, theme.serifBalance ? 66 : 55, 1,
+        amount.setAutoSizeTextTypeUniformWithConfiguration(18, theme.serifBalance ? 66 : 55, 1,
                 android.util.TypedValue.COMPLEX_UNIT_SP);
         if (showBalance) {
             String formatted = Ledger.money(balance);
@@ -112,12 +112,25 @@ final class DashboardCards {
         layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), 1f));
 
         Ledger.Totals amounts = ledger.totals(month.atDay(1), month.atEndOfMonth());
-        LinearLayout metrics = ui.row();
-        metrics.addView(metric("Income", amounts.income, theme.heroAccent, "in"), ui.weighted(0));
-        metrics.addView(metric("Expenses", amounts.expenses, theme.heroPositive, "out"), ui.weighted(9));
+        View income = metric("Income", amounts.income, theme.heroAccent, "in");
+        View expenses = metric("Expenses", amounts.expenses, theme.heroPositive, "out");
+        LinearLayout metrics;
+        if (largeText()) {
+            metrics = ui.column();
+            metrics.addView(income, new LinearLayout.LayoutParams(MATCH, WRAP));
+            ui.addBelow(metrics, expenses, MATCH, WRAP, 8);
+        } else {
+            metrics = ui.row();
+            metrics.addView(income, ui.weighted(0));
+            metrics.addView(expenses, ui.weighted(9));
+        }
         ui.addBelow(layer, metrics, MATCH, WRAP, 7);
         card.addView(layer, new FrameLayout.LayoutParams(MATCH, WRAP));
         return card;
+    }
+
+    private boolean largeText() {
+        return ui.context.getResources().getConfiguration().fontScale >= 1.35f;
     }
 
     private View metric(String label, long cents, int color, String icon) {
@@ -166,8 +179,13 @@ final class DashboardCards {
             });
             selector.addView(chip, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         }
-        heading.addView(selector);
-        card.addView(heading);
+        if (largeText()) {
+            card.addView(heading, new LinearLayout.LayoutParams(MATCH, WRAP));
+            ui.addBelow(card, selector, WRAP, WRAP, 8);
+        } else {
+            heading.addView(selector);
+            card.addView(heading, new LinearLayout.LayoutParams(MATCH, WRAP));
+        }
 
         LinearLayout legend = ui.row();
         legend.addView(ui.legendItem("Income", theme.action));

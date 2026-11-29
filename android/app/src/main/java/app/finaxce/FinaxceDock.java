@@ -196,7 +196,8 @@ final class FinaxceDock extends FrameLayout {
         paint.setTypeface(ui.type.bold);
         paint.setTextSize(Math.min(ui.sp(11), activeWidth * .27f));
         float width = paint.measureText(LABELS[index]);
-        if (width > activeWidth - ui.dp(6)) paint.setTextSize(paint.getTextSize() * (activeWidth - ui.dp(6)) / width);
+        float labelSpace = Math.max(1f, activeWidth - ui.dp(12));
+        if (width > labelSpace) paint.setTextSize(paint.getTextSize() * labelSpace / width);
         return paint.measureText(LABELS[index]);
     }
 
