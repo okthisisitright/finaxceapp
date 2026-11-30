@@ -43,8 +43,9 @@ final class DashboardCards {
     }
 
     View balance(View brand, int minHeight, Consumer<Boolean> rememberVisibility) {
+        boolean illustratedPortrait = theme == Appearance.MYSTERY;
         FrameLayout card = new FrameLayout(ui.context);
-        card.setBackground(ui.block(theme.heroBase, 29));
+        card.setBackground(ui.block(theme.heroBase, illustratedPortrait ? 36 : 29));
         card.setClipToOutline(true);
         View artwork = ThemeGallery.hasArtwork(theme)
                 ? pictures.gallery.plate(ui.context, theme, ThemeGallery.Scene.HERO)
@@ -62,7 +63,7 @@ final class DashboardCards {
             period.setBackground(ui.block(Appearance.alpha(theme.heroBase, 224), 20));
             ui.addBelow(layer, period, WRAP, WRAP, 13);
         }
-        layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), 1f));
+        layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), illustratedPortrait ? 1.4f : 1f));
         TextView label = ui.text("Total balance", 15, theme.heroInk, true);
         ui.markHeading(label);
         layer.addView(label, new LinearLayout.LayoutParams(MATCH, WRAP));
@@ -70,7 +71,7 @@ final class DashboardCards {
         Privacy privacy = new Privacy(showBalance);
         long balance = ledger.balance(month.atEndOfMonth());
         long previous = ledger.balance(month.minusMonths(1).atEndOfMonth());
-        int largeSize = theme.serifBalance ? 66 : 55;
+        int largeSize = illustratedPortrait ? 72 : theme.serifBalance ? 66 : 55;
         TextView amount = balanceValue(largeSize);
         String formatted = Ledger.money(balance);
         SpannableString largeValue = new SpannableString(formatted);
@@ -88,7 +89,8 @@ final class DashboardCards {
                 android.util.TypedValue.COMPLEX_UNIT_SP);
         mask.setText("••••••");
         mask.setContentDescription("Balance hidden");
-        ui.addBelow(layer, privacy.field(amount, mask), MATCH, Math.max(ui.dp(70), Math.round(ui.sp(66) * 1.05f)), 5);
+        ui.addBelow(layer, privacy.field(amount, mask), MATCH,
+                Math.max(ui.dp(70), Math.round(ui.sp(illustratedPortrait ? 72 : 66) * 1.05f)), 5);
 
         LinearLayout context = ui.row();
         if (previous != 0) {
@@ -139,6 +141,10 @@ final class DashboardCards {
             metrics.addView(expenses, ui.weighted(7));
             ui.addSpaced(metrics, eye, ui.dp(52), MATCH, 7);
         }
+        if (illustratedPortrait) {
+            metrics.setPadding(ui.dp(5), ui.dp(5), ui.dp(5), ui.dp(5));
+            metrics.setBackground(ui.block(Appearance.alpha(0xff512745, 188), 21));
+        }
         ui.addBelow(layer, metrics, MATCH, WRAP, 7);
         card.addView(layer, new FrameLayout.LayoutParams(MATCH, WRAP));
         return card;
@@ -159,6 +165,7 @@ final class DashboardCards {
     }
 
     private int tileFill() {
+        if (theme == Appearance.MYSTERY) return Appearance.alpha(0xff26112e, 184);
         return Appearance.alpha(theme == Appearance.DAYBREAK ? 0xfffafed9 : theme.heroBase,
                 theme == Appearance.DAYBREAK ? 224 : 218);
     }

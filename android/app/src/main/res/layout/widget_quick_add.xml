@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
+    android:layoutDirection="ltr"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:layout_height="match_parent">
 
     <ImageView
         android:id="@+id/widget_art"
@@ -16,75 +16,101 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="12dp"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="10dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="63"
+            android:orientation="vertical">
 
             <TextView
                 android:id="@+id/widget_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
                 android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="@string/widget_quick_title"
                 android:textColor="#F5FFE8"
-                android:textSize="17sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
-            <ImageView
-                android:layout_width="32dp"
-                android:padding="3dp"
-                android:background="@drawable/finaxce_mark_background"
-                android:layout_height="32dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/finaxce_mascot" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:orientation="horizontal">
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/widget_expense_fill"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_action" />
+
+                    <TextView
+                        android:id="@+id/widget_expense"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="12sp"
+                        android:autoSizeMinTextSize="9sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="3dp"
+                        android:text="@string/widget_expense"
+                        android:textColor="#23351A"
+                        android:textStyle="bold" />
+                </FrameLayout>
+
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <ImageView
+                        android:id="@+id/widget_income_fill"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitXY"
+                        android:src="@drawable/widget_action" />
+
+                    <TextView
+                        android:id="@+id/widget_income"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:autoSizeMaxTextSize="12sp"
+                        android:autoSizeMinTextSize="9sp"
+                        android:autoSizeStepGranularity="1sp"
+                        android:autoSizeTextType="uniform"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="3dp"
+                        android:text="@string/widget_income"
+                        android:textColor="#23351A"
+                        android:textStyle="bold" />
+                </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:orientation="horizontal">
-
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginEnd="6dp"
-                android:layout_weight="1">
-
-                <ImageView android:id="@+id/widget_expense_fill"
-                    android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no" android:scaleType="fitXY"
-                    android:src="@drawable/widget_action" />
-
-                <TextView android:id="@+id/widget_expense"
-                    android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:gravity="center" android:maxLines="1"
-                    android:text="@string/widget_expense" android:textColor="#23351A"
-                    android:textSize="13sp" android:textStyle="bold" />
-            </FrameLayout>
-
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <ImageView android:id="@+id/widget_income_fill"
-                    android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:importantForAccessibility="no" android:scaleType="fitXY"
-                    android:src="@drawable/widget_action" />
-
-                <TextView android:id="@+id/widget_income"
-                    android:layout_width="match_parent" android:layout_height="match_parent"
-                    android:gravity="center" android:maxLines="1"
-                    android:text="@string/widget_income" android:textColor="#23351A"
-                    android:textSize="13sp" android:textStyle="bold" />
-            </FrameLayout>
-        </LinearLayout>
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="37"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </FrameLayout>

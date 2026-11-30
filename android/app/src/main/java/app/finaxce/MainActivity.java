@@ -374,7 +374,12 @@ public final class MainActivity extends Activity {
         if (ThemeGallery.hasArtwork(appearance)) {
             ThemeGallery.Scene scene = page == Page.TRANSACTIONS ? ThemeGallery.Scene.ACTIVITY
                     : page == Page.BUDGETS ? ThemeGallery.Scene.BUDGETS : ThemeGallery.Scene.ACCOUNTS;
-            boolean left = appearance == Appearance.MYSTERY && page == Page.ACCOUNTS;
+            if (appearance == Appearance.MYSTERY) {
+                int coverHeight = Math.max(ui.dp(128),
+                        Math.round(ui.sp(49) * 1.16f + ui.sp(14) * 1.3f) + ui.dp(32));
+                ui.addBelow(header, mysteryMasthead(title, date, scene), MATCH, coverHeight, 6);
+                return header;
+            }
             header.setClipChildren(false);
             header.setClipToPadding(false);
             FrameLayout masthead = new FrameLayout(ui.context);
@@ -382,13 +387,12 @@ public final class MainActivity extends Activity {
             masthead.setMinimumHeight(ui.dp(101));
             View art = pictures.gallery.plate(ui.context, appearance, scene);
             FrameLayout.LayoutParams artSpace = new FrameLayout.LayoutParams(ui.dp(174), ui.dp(101),
-                    (left ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM);
-            if (left) artSpace.leftMargin = -ui.dp(18);
-            else artSpace.rightMargin = -ui.dp(18);
+                    Gravity.RIGHT | Gravity.BOTTOM);
+            artSpace.rightMargin = -ui.dp(18);
             masthead.addView(art, artSpace);
 
             LinearLayout labels = ui.column();
-            labels.setPadding(left ? ui.dp(117) : 0, ui.dp(11), 0, ui.dp(9));
+            labels.setPadding(0, ui.dp(11), 0, ui.dp(9));
             labels.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
             ui.addBelow(labels, date, MATCH, WRAP, 5);
             masthead.addView(labels, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
@@ -398,6 +402,28 @@ public final class MainActivity extends Activity {
             ui.addBelow(header, date, MATCH, WRAP, 5);
         }
         return header;
+    }
+
+    private View mysteryMasthead(TextView title, TextView date, ThemeGallery.Scene scene) {
+        FrameLayout panel = new FrameLayout(ui.context);
+        panel.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        panel.setBackground(ThemeGallery.backdrop(appearance, ui.dp(24)));
+        panel.setClipToOutline(true);
+        panel.addView(pictures.gallery.plate(ui.context, appearance, scene), new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        title.setTypeface(typography.display);
+        title.setTextSize(49);
+        title.setMaxLines(1);
+        title.setAutoSizeTextTypeUniformWithConfiguration(22, 49, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        title.setLetterSpacing(-.036f);
+        title.setTextColor(appearance.heroInk);
+        date.setTextColor(appearance.heroMuted);
+        LinearLayout labels = ui.column();
+        labels.setPadding(ui.dp(15), ui.dp(10), ui.dp(12), ui.dp(13));
+        labels.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
+        ui.addBelow(labels, date, MATCH, WRAP, 3);
+        panel.addView(labels, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
+        return panel;
     }
 
     private LinearLayout brandRow(boolean hero) {
@@ -505,7 +531,8 @@ public final class MainActivity extends Activity {
             usableHeight = screen.height();
             if (usableHeight <= 0) usableHeight = getResources().getDisplayMetrics().heightPixels;
         }
-        return Math.min(ui.dp(520), Math.round(usableHeight * .56f));
+        float portion = appearance == Appearance.MYSTERY ? .65f : .56f;
+        return Math.min(ui.dp(520), Math.round(usableHeight * portion));
     }
 
     private void buildOverview(LinearLayout screen) {
@@ -513,7 +540,8 @@ public final class MainActivity extends Activity {
         ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), visible -> showBalance = visible), MATCH, WRAP, 0);
         ui.addBelow(screen, cards.cashFlow(range, selected -> range = selected), MATCH, WRAP, 15);
         if (ThemeGallery.hasArtwork(appearance)) {
-            ui.addBelow(screen, editorial(ThemeGallery.Scene.FEATURE), MATCH, ui.dp(152), 15);
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.FEATURE), MATCH,
+                    ui.dp(appearance == Appearance.MYSTERY ? 182 : 152), 15);
         }
 
         LinearLayout recent = ui.card();
@@ -533,7 +561,8 @@ public final class MainActivity extends Activity {
         ui.addBelow(screen, recent, MATCH, WRAP, 15);
         ui.addBelow(screen, cards.spending(), MATCH, WRAP, 15);
         if (ThemeGallery.hasArtwork(appearance)) {
-            ui.addBelow(screen, editorial(ThemeGallery.Scene.CLOSING), MATCH, ui.dp(128), 15);
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.CLOSING), MATCH,
+                    ui.dp(appearance == Appearance.MYSTERY ? 164 : 128), 15);
         }
     }
 
@@ -710,6 +739,9 @@ public final class MainActivity extends Activity {
                     MATCH, WRAP, 8);
             ui.addBelow(screen, panel, MATCH, WRAP, 11);
         }
+        if (appearance == Appearance.MYSTERY) {
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.BUDGET_END), MATCH, ui.dp(160), 12);
+        }
     }
 
     private View figure(String label, long cents, int color) {
@@ -749,6 +781,9 @@ public final class MainActivity extends Activity {
             transactions.setOnClickListener(view -> showTransactions(account));
             ui.addBelow(panel, transactions, WRAP, ui.dp(44), 12);
             ui.addBelow(screen, panel, MATCH, WRAP, 12);
+        }
+        if (appearance == Appearance.MYSTERY) {
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.ACCOUNTS_END), MATCH, ui.dp(164), 12);
         }
     }
 

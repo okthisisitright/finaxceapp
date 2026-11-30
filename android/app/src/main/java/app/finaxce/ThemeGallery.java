@@ -25,7 +25,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 final class ThemeGallery {
-    enum Scene { HERO, ACTIVITY, BUDGETS, ACCOUNTS, FEATURE, CLOSING }
+    enum Scene { HERO, ACTIVITY, BUDGETS, ACCOUNTS, FEATURE, CLOSING, BUDGET_END, ACCOUNTS_END, WIDGET_QUICK, WIDGET_BUDGET }
 
     private static final Executor DECODER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "Finaxce theme art");
@@ -48,9 +48,18 @@ final class ThemeGallery {
 
     static GradientDrawable backdrop(Appearance theme, float radius) {
         GradientDrawable drawable = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] {theme.heroBase, theme == Appearance.MYSTERY ? 0xff58334f : 0xff573030});
+                new int[] {theme.heroBase, theme == Appearance.MYSTERY ? 0xff673663 : 0xff573030});
         drawable.setCornerRadius(radius);
         return drawable;
+    }
+
+    static Bitmap widget(Context context, Appearance appearance, boolean budget) {
+        return decode(context, path(appearance, budget ? Scene.WIDGET_BUDGET : Scene.WIDGET_QUICK), false);
+    }
+
+    private static String path(Appearance appearance, Scene scene) {
+        String folder = appearance == Appearance.MYSTERY ? "mystery" : "grid";
+        return "theme-art/" + folder + "/" + scene.name().toLowerCase(Locale.ROOT) + ".webp";
     }
 
     private void load(Plate view) {
@@ -112,6 +121,7 @@ final class ThemeGallery {
         private final String path;
         private final boolean preview;
         private final Scene scene;
+        private final boolean fullBleed;
         private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
         private final RectF target = new RectF();
         private Bitmap bitmap;
@@ -119,10 +129,11 @@ final class ThemeGallery {
 
         Plate(Context context, Appearance appearance, Scene scene, boolean preview) {
             super(context);
-            String folder = appearance == Appearance.MYSTERY ? "mystery" : "grid";
-            path = "theme-art/" + folder + "/" + scene.name().toLowerCase(Locale.ROOT) + ".webp";
+            path = path(appearance, scene);
             this.scene = scene;
             this.preview = preview;
+            fullBleed = appearance == Appearance.MYSTERY || scene == Scene.HERO
+                    || scene == Scene.FEATURE || scene == Scene.CLOSING;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             if (scene == Scene.HERO) setBackgroundColor(appearance.heroBase);
         }
@@ -148,11 +159,10 @@ final class ThemeGallery {
             if (bitmap == null || width == 0 || height == 0) return;
             float scaleX = (float) width / bitmap.getWidth();
             float scaleY = (float) height / bitmap.getHeight();
-            boolean fills = scene == Scene.HERO || scene == Scene.FEATURE || scene == Scene.CLOSING;
-            float scale = fills ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+            float scale = fullBleed ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
             float imageWidth = bitmap.getWidth() * scale;
             float imageHeight = bitmap.getHeight() * scale;
-            float left = (width - imageWidth) * (scene == Scene.HERO || !fills ? 1f : .5f);
+            float left = (width - imageWidth) * (scene == Scene.HERO || !fullBleed ? 1f : .5f);
             float top = (height - imageHeight) * .5f;
             target.set(left, top, left + imageWidth, top + imageHeight);
         }

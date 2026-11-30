@@ -10,13 +10,6 @@
 
 Photos are cropped, resized, and arranged in layouts. The photo crops retain the licenses listed above.
 
-## Mystery theme artwork
+## ??? theme artwork
 
-- **Zero Two** in Atsushi Nishigori’s *For My Darling* wedding illustration. [Good Smile Company](https://special.goodsmile.info/zerotwo_for_mydarling/en/)
-- **Yumeko Jabami and Mary Saotome** in the *Kakegurui ×× Collection* illustrations. [Kakegurui ××](https://www.kakegurui-anime.com/news/detail.php?id=1071315)
-- **The Nakano sisters** in the *Quintessential Quintuplets* honeymoon special key art. [TBS](https://www.tbs.co.jp/anime/5hanayome/news/news20240906_01.html)
-- **Nobara Kugisaki** in the Asakusa Hanayashiki yukata artwork. [Arma Bianca](https://prtimes.jp/main/html/rd/p/000008005.000016064.html)
-- **Lucy** in the *Edgerunners* character artwork. [CD Projekt Red](https://www.cyberpunk.net/en/edgerunners)
-- **Mikasa Ackerman** in the MAPPA anniversary key visual. [Attack on Titan](https://shingeki.tv/news/archives/9455)
-- **Yor Forger** in the *Spy × Family* character artwork. [Spy × Family](https://spy-family.net/tvseries/)
-- Three additional portraits supplied with the app references.
+The portrait, tab artwork, posters, and widget compositions use images supplied in the project's [Unknown Waifu Theme folder](https://github.com/okthisisitright/finaxceapp/tree/340308466bc21d0e3eb2795a434219e641030368/Unknown%20Waifu%20Theme). The Android compositions retain the original transparency or background of the supplied images and arrange them over themed surfaces.

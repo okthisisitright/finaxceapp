@@ -69,9 +69,9 @@ final class ThemeScenes {
                     foot = 0xffceddf1;
                     break;
                 case MYSTERY:
-                    high = 0xa367365e;
-                    low = 0x84513672;
-                    foot = 0xff291b3d;
+                    high = 0xad8e3e77;
+                    low = 0xa367357a;
+                    foot = 0xff361d45;
                     break;
                 case GRID_LEGENDS:
                     high = 0x8b69372b;

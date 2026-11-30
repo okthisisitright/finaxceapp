@@ -6,14 +6,14 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.Shader;
+import android.os.Bundle;
 import android.widget.RemoteViews;
 
 import org.json.JSONException;
@@ -31,7 +31,11 @@ public final class FinaxceWidgets {
 
     public static final class QuickAdd extends AppWidgetProvider {
         @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-            manager.updateAppWidget(ids, quickAdd(context, theme(context)));
+            updateQuickAdd(context, manager, ids, theme(context));
+        }
+
+        @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+            onUpdate(context, manager, new int[] {id});
         }
     }
 
@@ -44,7 +48,11 @@ public final class FinaxceWidgets {
             } catch (JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
                 ledger = null;
             }
-            manager.updateAppWidget(ids, budget(context, theme(context), ledger, YearMonth.from(today)));
+            updateBudget(context, manager, ids, theme(context), ledger, YearMonth.from(today));
+        }
+
+        @Override public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
+            onUpdate(context, manager, new int[] {id});
         }
     }
 
@@ -53,8 +61,31 @@ public final class FinaxceWidgets {
         int[] quickIds = manager.getAppWidgetIds(new ComponentName(context, QuickAdd.class));
         int[] budgetIds = manager.getAppWidgetIds(new ComponentName(context, BudgetPulse.class));
         Appearance theme = theme(context);
-        if (quickIds.length > 0) manager.updateAppWidget(quickIds, quickAdd(context, theme));
-        if (budgetIds.length > 0) manager.updateAppWidget(budgetIds, budget(context, theme, ledger, YearMonth.now()));
+        updateQuickAdd(context, manager, quickIds, theme);
+        updateBudget(context, manager, budgetIds, theme, ledger, YearMonth.now());
+    }
+
+    private static void updateQuickAdd(Context context, AppWidgetManager manager, int[] ids, Appearance theme) {
+        for (int id : ids) {
+            manager.updateAppWidget(id, quickAdd(context, theme, aspect(context, manager, id)));
+        }
+    }
+
+    private static void updateBudget(Context context, AppWidgetManager manager, int[] ids,
+                                     Appearance theme, Ledger ledger, YearMonth month) {
+        for (int id : ids) {
+            manager.updateAppWidget(id, budget(context, theme, ledger, month, aspect(context, manager, id)));
+        }
+    }
+
+    private static float aspect(Context context, AppWidgetManager manager, int id) {
+        Bundle bounds = manager.getAppWidgetOptions(id);
+        boolean landscape = context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int width = bounds.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+                : AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH));
+        int height = bounds.getInt(landscape ? AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                : AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, bounds.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT));
+        return width > 0 && height > 0 ? (float) width / height : 2f;
     }
 
     private static Appearance theme(Context context) {
@@ -62,11 +93,13 @@ public final class FinaxceWidgets {
                 .getString("theme", null));
     }
 
-    private static RemoteViews quickAdd(Context context, Appearance theme) {
-        RemoteViews widget = base(context, theme, R.layout.widget_quick_add);
-        int subdued = Appearance.mix(theme.heroBase, theme.heroMuted, .23f);
-        widget.setImageViewBitmap(R.id.widget_expense_fill, swatch(subdued));
-        widget.setImageViewBitmap(R.id.widget_income_fill, swatch(theme.accent));
+    private static RemoteViews quickAdd(Context context, Appearance theme, float aspect) {
+        RemoteViews widget = base(context, theme, false, aspect);
+        int subdued = Appearance.mix(theme.heroBase, theme.heroInk, .17f);
+        widget.setImageViewBitmap(R.id.widget_expense_fill,
+                swatch(Appearance.mix(subdued, theme.heroInk, .11f), subdued));
+        widget.setImageViewBitmap(R.id.widget_income_fill,
+                swatch(Appearance.mix(theme.accent, Color.WHITE, .17f), theme.accent));
         widget.setTextColor(R.id.widget_expense, theme.heroInk);
         widget.setTextColor(R.id.widget_income, theme.onAccent);
         widget.setContentDescription(R.id.widget_expense, context.getString(R.string.widget_expense_description));
@@ -76,8 +109,8 @@ public final class FinaxceWidgets {
         return widget;
     }
 
-    private static RemoteViews budget(Context context, Appearance theme, Ledger ledger, YearMonth month) {
-        RemoteViews widget = base(context, theme, R.layout.widget_budget);
+    private static RemoteViews budget(Context context, Appearance theme, Ledger ledger, YearMonth month, float aspect) {
+        RemoteViews widget = base(context, theme, true, aspect);
         widget.setTextColor(R.id.widget_month, theme.heroMuted);
         widget.setTextColor(R.id.widget_status, theme.heroInk);
         widget.setTextViewText(R.id.widget_month, month.format(Ledger.SHORT_MONTH));
@@ -95,9 +128,10 @@ public final class FinaxceWidgets {
         return widget;
     }
 
-    private static RemoteViews base(Context context, Appearance theme, int layout) {
-        RemoteViews widget = new RemoteViews(context.getPackageName(), layout);
-        widget.setImageViewBitmap(R.id.widget_art, artwork(theme));
+    private static RemoteViews base(Context context, Appearance theme, boolean budget, float aspect) {
+        RemoteViews widget = new RemoteViews(context.getPackageName(),
+                budget ? R.layout.widget_budget : R.layout.widget_quick_add);
+        widget.setImageViewBitmap(R.id.widget_art, WidgetArtwork.card(context, theme, budget, aspect));
         widget.setTextColor(R.id.widget_title, theme.heroInk);
         return widget;
     }
@@ -108,37 +142,11 @@ public final class FinaxceWidgets {
         return PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static Bitmap artwork(Appearance theme) {
-        int width = 432;
-        int height = 224;
-        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Path silhouette = new Path();
-        silhouette.addRoundRect(0, 0, width, height, 28, 28, Path.Direction.CW);
-        canvas.clipPath(silhouette);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        canvas.drawColor(theme.heroBase);
-        int flare = Appearance.alpha(theme.heroAccent, 99);
-        paint.setShader(new RadialGradient(width * .90f, height * .05f, width * .65f,
-                flare, Color.TRANSPARENT, Shader.TileMode.CLAMP));
-        canvas.drawRect(0, 0, width, height, paint);
-        paint.setShader(null);
-        paint.setColor(Appearance.alpha(theme.heroInk, 20));
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(1.2f);
-        for (int line = 0; line < 12; line++) {
-            float inset = line * 8f;
-            canvas.drawOval(width * .54f + inset, -height * .9f + inset, width * 1.22f + inset,
-                    height * .87f + inset, paint);
-        }
-        return bitmap;
-    }
-
-    private static Bitmap swatch(int color) {
+    private static Bitmap swatch(int light, int shade) {
         Bitmap bitmap = Bitmap.createBitmap(152, 50, Bitmap.Config.ARGB_8888);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(color);
-        new Canvas(bitmap).drawRoundRect(0, 0, 152, 50, 14, 14, paint);
+        paint.setShader(new LinearGradient(6, 0, 133, 50, light, shade, Shader.TileMode.CLAMP));
+        new Canvas(bitmap).drawRoundRect(0, 0, 152, 50, 17, 17, paint);
         return bitmap;
     }
 

@@ -10,9 +10,9 @@ Tap the eye beside Income and Expenses to reveal the Overview balance and monthl
 
 ## Home-screen widgets
 
-Long-press a blank spot on your Android home screen and choose **Widgets**. Add **Quick add** for separate Expense and Income buttons, or add **Budget pulse** to see this month's budget usage and open Budgets. Budget pulse shows a percentage on the home screen. Both widgets follow the current app theme.
+Long-press a blank spot on your Android home screen and choose **Widgets**. Add **Quick add** for separate Expense and Income buttons, or add **Budget pulse** to see this month's budget usage and open Budgets. Budget pulse shows a percentage on the home screen. Both widgets follow the current app theme. **???** and **Grid Legends** show their portraits and racing photography on the home screen. **Canopy**, **Daybreak**, **Afterhours**, and **Cobalt** share the artwork renderer used by their balance cards.
 
-The two illustrated themes bundle finished compositions and decode them off the UI thread. [Artwork credits and photo licenses](app/src/main/assets/theme-art/credits.md)
+The two illustrated themes bundle finished compositions and decode them off the UI thread. **???** uses the supplied portrait collection across a taller balance card, full-width illustrated tab headers, and artwork farther down the ledger screens. [Artwork credits and photo licenses](app/src/main/assets/theme-art/credits.md)
 
 ## Experimental JazzCash receipts
 
