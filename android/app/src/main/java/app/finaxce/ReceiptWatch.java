@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Handler;
@@ -15,6 +16,7 @@ import android.util.Log;
 
 import com.google.android.gms.tasks.Tasks;
 import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
 import com.google.mlkit.vision.text.TextRecognizer;
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions;
@@ -274,8 +276,9 @@ final class ReceiptWatch {
             throws Exception {
         Bitmap image = bitmap(context.getContentResolver(), uri);
         int rotation = rotation(context.getContentResolver(), uri);
-        String text = Tasks.await(reader.process(InputImage.fromBitmap(image, rotation)),
-                55, TimeUnit.SECONDS).getText();
+        Text recognized = Tasks.await(reader.process(InputImage.fromBitmap(image, rotation)),
+                55, TimeUnit.SECONDS);
+        String text = receiptText(recognized);
         synchronized (LOCK) {
             Config config = config(context);
             if (scan != null && !same(config, scan)) return null;
@@ -294,6 +297,19 @@ final class ReceiptWatch {
             }
             return item;
         }
+    }
+
+    private static String receiptText(Text recognized) {
+        List<ReceiptRows.Line> lines = new ArrayList<>();
+        for (Text.TextBlock block : recognized.getTextBlocks()) {
+            for (Text.Line line : block.getLines()) {
+                Rect bounds = line.getBoundingBox();
+                if (bounds != null && !bounds.isEmpty()) {
+                    lines.add(new ReceiptRows.Line(line.getText(), bounds.left, bounds.top, bounds.right, bounds.bottom));
+                }
+            }
+        }
+        return lines.isEmpty() ? recognized.getText() : ReceiptRows.read(lines);
     }
 
     private static Bitmap bitmap(ContentResolver resolver, Uri uri) throws IOException {

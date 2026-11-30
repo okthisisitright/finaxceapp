@@ -20,6 +20,8 @@ Open **Accounts → JazzCash receipts → Choose folder** and pick the folder wh
 
 In **Receipt options**, add your JazzCash mobile number or its last four digits if the receipt shows sender and recipient accounts. Choose the ledger account for imports. It defaults to **Cash wallet**. With **Auto-add clear receipts** on, a successful receipt with a clear reference, amount, date, and direction becomes a ledger entry. Tap the notification to describe and categorize it. Uncertain receipts wait under **Needs attention** for confirmation. Transaction references prevent the same receipt from being added twice.
 
+Finaxce recognizes the Jazz package purchase layout as an expense when it can verify the receipt fields. On JazzCash transfer receipts with **Transferred to** and **From** sections, your wallet number determines whether the entry is income or an expense. Use **Import one image** to retry a receipt already scanned by an older version.
+
 Receipt text recognition runs on the device using the bundled [ML Kit text recognition model](https://developers.google.com/ml-kit/vision/text-recognition/v2/android). Finaxce stores structured import details and deduplication identifiers. The original images stay in the selected folder. Notifications omit financial amounts and wallet numbers.
 
 ## Build from source

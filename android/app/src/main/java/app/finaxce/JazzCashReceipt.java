@@ -20,16 +20,23 @@ final class JazzCashReceipt {
     private static final Pattern CONFIRMED = Pattern.compile(
             "\\b(?:success(?:ful|fully)?|completed|you (?:have )?(?:received|sent)|payment received|money received|money sent)\\b",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern SUCCESS_HEADING = receiptLine("transaction successful");
+    private static final Pattern PACKAGE_HEADING = receiptLine("package purchased");
+    private static final Pattern JAZZ = receiptLine("jazz");
+    private static final Pattern FOOTER = receiptLine("securely sent via\\b[^\\n]*");
+    private static final Pattern FEE = receiptLine("transaction fee\\b[^\\n]*");
+    private static final Pattern TRANSFER_CUE = Pattern.compile("(?i)^(?:transferred to|received from)\\b.*$");
     private static final Pattern TID = Pattern.compile(
             "(?im)^[ \\t]*(?:tid|transaction[ \\t]+(?:id|reference(?:[ \\t]+(?:no\\.?|number))?)|reference[ \\t]+(?:no\\.?|number))"
                     + "[ \\t:#-]*(?:\\n[ \\t]*)?([0-9][0-9 \\t-]{6,30}[0-9])[ \\t]*$");
     private static final Pattern AMOUNT = Pattern.compile(
             "(?i)^(?:(?:transfer|transaction|payment)\\s+)?amount(?:\\s+(?:sent|paid|received|transferred))?\\s*[:=-]?\\s*(.*)$");
     private static final String CURRENCY = "(?:PKR|Rs\\.?|₨)";
-    private static final String WHOLE = "(?:[0-9]{1,7}|[0-9]{1,3}(?:,[0-9]{3}){1,2}|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})";
+    private static final String WHOLE = "(?:[0-9]{1,7}|[0-9]{1,3}(?:\\s*,\\s*[0-9]{3}){1,2}"
+            + "|[0-9]{1,2}(?:\\s*,\\s*[0-9]{2})+\\s*,\\s*[0-9]{3})";
     private static final Pattern NUMBER = Pattern.compile("(?i)^(?:" + CURRENCY + "\\s*)?(" + WHOLE
-            + "(?:\\.[0-9]{1,2})?)(?:\\s*" + CURRENCY + ")?$");
-    private static final Pattern CURRENCY_NUMBER = Pattern.compile("(?i)" + CURRENCY);
+            + "(?:\\s*[.·]\\s*[0-9]{1,2})?)(?:\\s*" + CURRENCY + ")?$");
+    private static final Pattern CURRENCY_NUMBER = Pattern.compile("(?i)^" + CURRENCY + "(?=\\s|[0-9])");
     private static final Pattern NUMERIC_DATE = Pattern.compile(
             "\\b(?:(20[0-9]{2})[-/.]([0-9]{1,2})[-/.]([0-9]{1,2})|([0-9]{1,2})[-/.]([0-9]{1,2})[-/.](20[0-9]{2}))\\b");
     private static final String MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
@@ -61,7 +68,12 @@ final class JazzCashReceipt {
 
     static JazzCashReceipt parse(String text, String wallet, LocalDate today) {
         String normalized = normalize(text);
-        if (!BRAND.matcher(normalized).find() || REJECTED.matcher(normalized).find()) return null;
+        if (REJECTED.matcher(normalized).find()) return null;
+        boolean branded = BRAND.matcher(normalized).find();
+        boolean packagePurchase = SUCCESS_HEADING.matcher(normalized).find() && PACKAGE_HEADING.matcher(normalized).find()
+                && FEE.matcher(normalized).find() && (branded
+                || JAZZ.matcher(normalized).find() && FOOTER.matcher(normalized).find());
+        if (!branded && !packagePurchase) return null;
         Set<String> references = new HashSet<>();
         Matcher ids = TID.matcher(normalized);
         while (ids.find()) {
@@ -69,11 +81,19 @@ final class JazzCashReceipt {
             if (id.length() >= 8 && id.length() <= 24) references.add(id);
         }
 
-        Set<Long> amounts = new HashSet<>();
         String[] lines = normalized.split("\\n");
+        Set<Long> amounts = new HashSet<>();
+        boolean labelledAmount = false;
         for (int i = 0; i < lines.length; i++) {
-            Matcher label = AMOUNT.matcher(lines[i].trim());
+            String line = lines[i].trim();
+            if (i + 1 < lines.length && CURRENCY_NUMBER.matcher(line).find()
+                    && TRANSFER_CUE.matcher(lines[i + 1].trim()).matches()) {
+                Long headline = money(line);
+                if (headline != null) amounts.add(headline);
+            }
+            Matcher label = AMOUNT.matcher(line);
             if (!label.matches()) continue;
+            labelledAmount = true;
             String value = label.group(1).trim();
             if (!value.isEmpty()) {
                 Long amount = money(value);
@@ -90,16 +110,18 @@ final class JazzCashReceipt {
 
         boolean confirmed = CONFIRMED.matcher(normalized).find();
         String reference = only(references);
+        if (!branded && (!labelledAmount || reference == null)) return null;
         if (reference == null && amounts.isEmpty()) return null;
         if (!confirmed && reference == null) return null;
-        return new JazzCashReceipt(reference, only(amounts), date(normalized, today), direction(lines, wallet), confirmed);
+        return new JazzCashReceipt(reference, only(amounts), date(normalized, today),
+                direction(lines, wallet, packagePurchase), confirmed);
     }
 
     private static Long money(String text) {
         Matcher matcher = NUMBER.matcher(text);
         if (!matcher.matches()) return null;
         try {
-            long result = Ledger.cents(matcher.group(1).replace(",", ""));
+            long result = Ledger.cents(matcher.group(1).replaceAll("[,\\s]", "").replace('·', '.'));
             return result > 0 ? result : null;
         } catch (IllegalArgumentException exception) {
             return null;
@@ -139,7 +161,7 @@ final class JazzCashReceipt {
         }
     }
 
-    private static Direction direction(String[] lines, String wallet) {
+    private static Direction direction(String[] lines, String wallet, boolean packagePurchase) {
         boolean saidSent = false;
         boolean saidReceived = false;
         boolean ownsSender = false;
@@ -157,17 +179,22 @@ final class JazzCashReceipt {
                 section = null;
                 continue;
             }
-            if (line.matches("(?:(?:sender|from)(?:\\s+details|\\s*\\(from\\))*)(?:[ :].*|)")) {
+            if (line.matches("(?:(?:sender|from)(?:\\s+details|\\s*\\(from\\))*)(?:[ :].*|)")
+                    || line.matches("received from(?:\\b.*)?")) {
                 section = Direction.SENT;
                 sectionEnds = i + 5;
-            } else if (line.matches("(?:(?:receiver|recipient|beneficiary|to)(?:\\s+details|\\s*\\(to\\))*)(?:[ :].*|)")) {
+            } else if (line.matches("(?:(?:receiver|recipient|beneficiary|to)(?:\\s+details|\\s*\\(to\\))*)(?:[ :].*|)")
+                    || TRANSFER_CUE.matcher(line).matches()) {
                 section = Direction.RECEIVED;
                 sectionEnds = i + 5;
+            } else if (line.matches("(?:tid|transaction fee|transaction amount|securely sent via)\\b.*")) {
+                section = null;
             }
             if (wallet.isEmpty() || i > sectionEnds || !matchesWallet(line, wallet)) continue;
             ownsSender |= section == Direction.SENT;
             ownsRecipient |= section == Direction.RECEIVED;
         }
+        if (packagePurchase) return saidReceived ? null : Direction.SENT;
         if (mixedParties) {
             ownsSender = false;
             ownsRecipient = false;
@@ -202,10 +229,15 @@ final class JazzCashReceipt {
         for (int i = 0; i < text.length(); i++) {
             char ch = text.charAt(i);
             int digit = Character.digit(ch, 10);
+            if (digit < 0) digit = "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(ch);
             if (digit >= 0) result.append((char) ('0' + digit));
-            else if (ch != '\r') result.append(ch == '\u00a0' ? ' ' : ch);
+            else if (ch != '\r') result.append(Character.isSpaceChar(ch) && ch != '\n' ? ' ' : ch);
         }
         return result.toString();
+    }
+
+    private static Pattern receiptLine(String pattern) {
+        return Pattern.compile("(?im)^[ \\t]*" + pattern + "[ \\t]*$");
     }
 
     private static <T> T only(Set<T> values) {
