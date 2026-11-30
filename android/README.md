@@ -14,6 +14,14 @@ Long-press a blank spot on your Android home screen and choose **Widgets**. Add 
 
 The two illustrated themes bundle finished compositions and decode them off the UI thread. [Artwork credits and photo licenses](app/src/main/assets/theme-art/credits.md)
 
+## Experimental JazzCash receipts
+
+Open **Accounts → JazzCash receipts → Choose folder** and pick the folder where you save receipt images. Watching starts with new images. Use **Import one image** for an older receipt or a one-off scan. Android 11 and newer allow picking a subfolder such as `Download/JazzCash` or `Pictures/JazzCash`. Android controls the timing of background scans. **Scan now** checks the selected folder immediately.
+
+In **Receipt options**, add your JazzCash mobile number or its last four digits if the receipt shows sender and recipient accounts. Choose the ledger account for imports. It defaults to **Cash wallet**. With **Auto-add clear receipts** on, a successful receipt with a clear reference, amount, date, and direction becomes a ledger entry. Tap the notification to describe and categorize it. Uncertain receipts wait under **Needs attention** for confirmation. Transaction references prevent the same receipt from being added twice.
+
+Receipt text recognition runs on the device using the bundled [ML Kit text recognition model](https://developers.google.com/ml-kit/vision/text-recognition/v2/android). Finaxce stores structured import details and deduplication identifiers. The original images stay in the selected folder. Notifications omit financial amounts and wallet numbers.
+
 ## Build from source
 
 Open the `android` directory in Android Studio with JDK 17, Android SDK Platform 35, and Build Tools 35.0.1. The Gradle wrapper pins and verifies Gradle 8.10.2. Run `./gradlew :app:assembleDebug` to build a development APK at `app/build/outputs/apk/debug/app-debug.apk`.

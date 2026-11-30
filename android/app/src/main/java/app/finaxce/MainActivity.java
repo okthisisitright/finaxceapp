@@ -31,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.json.JSONException;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -42,6 +43,8 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
+import java.util.Objects;
+import java.util.function.UnaryOperator;
 
 public final class MainActivity extends Activity {
     private static final int MATCH = LinearLayout.LayoutParams.MATCH_PARENT;
@@ -60,6 +63,15 @@ public final class MainActivity extends Activity {
     private final LocalDate today = LocalDate.now();
     private Ledger ledger;
     private LedgerStore store;
+    private ReceiptController receipts;
+    private String ledgerRevision;
+    private boolean writingLedger;
+    private String queuedReceipt;
+    private final SharedPreferences.OnSharedPreferenceChangeListener ledgerObserver = (preferences, key) -> {
+        if (writingLedger) return;
+        if (LedgerStore.KEY.equals(key)) refreshLedger();
+        if (ReceiptInbox.KEY.equals(key) && receipts != null) receipts.updateItems();
+    };
     private final HeroArt.Pictures pictures = new HeroArt.Pictures();
     private SharedPreferences appearanceSettings;
     private Appearance appearance;
@@ -92,7 +104,10 @@ public final class MainActivity extends Activity {
         super.onCreate(savedState);
         store = new LedgerStore(this);
         try {
-            ledger = store.load(today);
+            synchronized (LedgerStore.LOCK) {
+                ledger = store.load(today);
+                ledgerRevision = store.preferences.getString(LedgerStore.KEY, null);
+            }
         } catch (JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
             ledger = Ledger.sample(today);
             storageReadable = false;
@@ -114,6 +129,7 @@ public final class MainActivity extends Activity {
         appearance = Appearance.fromPreference(appearanceSettings.getString("theme", null));
         typography = new Typography(this);
         ui = new UiKit(appearance.widgetContext(this), appearance, typography);
+        receipts = new ReceiptController(this, () -> ui, () -> ledger, this::toast, this::openReceipt);
 
         shell = new FrameLayout(this);
         backdrop = new ThemeScenes.Backdrop(this, appearance);
@@ -143,19 +159,51 @@ public final class MainActivity extends Activity {
             }
         }
         render(viewports.get(page), 0);
-        if (!handleWidgetAction(getIntent()) && savedState == null) LaunchScene.show(shell, ui);
+        if (!handleLaunchAction(getIntent()) && savedState == null) LaunchScene.show(shell, ui);
         if (startupNotice != null) toast(startupNotice);
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        store.preferences.registerOnSharedPreferenceChangeListener(ledgerObserver);
+        refreshLedger();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        receipts.resume();
+    }
+
+    @Override protected void onPause() {
+        receipts.pause();
+        super.onPause();
+    }
+
+    @Override protected void onStop() {
+        store.preferences.unregisterOnSharedPreferenceChangeListener(ledgerObserver);
+        super.onStop();
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        receipts.result(request, result, data);
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleWidgetAction(intent);
+        handleLaunchAction(intent);
     }
 
-    private boolean handleWidgetAction(Intent intent) {
+    private boolean handleLaunchAction(Intent intent) {
         if (intent == null) return false;
         String action = intent.getAction();
+        if (ReceiptAlerts.ACTION.equals(action)) {
+            String key = intent.getStringExtra(ReceiptAlerts.EXTRA);
+            setIntent(new Intent(intent).setAction(null).setData(null));
+            shell.post(() -> openReceipt(key));
+            return true;
+        }
         if (FinaxceWidgets.EXPENSE.equals(action) || FinaxceWidgets.INCOME.equals(action)) {
             setIntent(new Intent(intent).setAction(null));
             shell.post(() -> editTransaction(null, FinaxceWidgets.INCOME.equals(action)));
@@ -681,6 +729,9 @@ public final class MainActivity extends Activity {
         TextView balance = ui.text(Ledger.money(ledger.balance(today)), 38, appearance.ink, true);
         balance.setLetterSpacing(-.064f);
         ui.addBelow(total, balance, MATCH, WRAP, 6);
+        Button receiptButton = ui.button("JazzCash receipts", appearance.action, appearance.surface, 48);
+        receiptButton.setOnClickListener(view -> receipts.show());
+        ui.addBelow(total, receiptButton, WRAP, WRAP, 11);
         screen.addView(total, new LinearLayout.LayoutParams(MATCH, WRAP));
 
         for (Ledger.Account account : Ledger.Account.values()) {
@@ -707,21 +758,102 @@ public final class MainActivity extends Activity {
 
     private void editTransaction(Ledger.Entry previous, boolean startWithIncome) {
         if (transactionEditor != null && transactionEditor.isShowing()) return;
-        Panels.Surface editor = TransactionEditor.show(ui, previous, LocalDate.now(), startWithIncome, entry -> {
-            if (!save(ledger.withEntry(entry))) return false;
+        if (previous != null && previous.id.startsWith(ReceiptInbox.ENTRY_PREFIX)) {
+            String key = previous.id.substring(ReceiptInbox.ENTRY_PREFIX.length());
+            ReceiptInbox.Item item = receiptItem(key);
+            if (item != null && item.status == ReceiptInbox.Status.POSTED) {
+                openReceipt(key);
+                return;
+            }
+        }
+        trackEditor(TransactionEditor.show(ui, previous, LocalDate.now(), startWithIncome, entry -> {
+            if (!save(current -> current.withEntry(entry))) return false;
             render();
             toast(previous == null ? "Transaction added" : "Transaction updated");
             return true;
-        }, this::confirmDelete);
+        }, this::confirmDelete));
+    }
+
+    private ReceiptInbox.Item receiptItem(String key) {
+        try {
+            return new ReceiptInbox(this).find(key);
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
+            return null;
+        }
+    }
+
+    private void openReceipt(String key) {
+        if (isDestroyed() || isFinishing() || key == null) return;
+        if (transactionEditor != null && transactionEditor.isShowing()) {
+            queuedReceipt = key;
+            return;
+        }
+        refreshLedger();
+        ReceiptInbox.Item item = receiptItem(key);
+        if (item == null || item.status == ReceiptInbox.Status.HANDLED
+                || item.status == ReceiptInbox.Status.POSTED && item.entryIn(ledger) == null) {
+            toast("This receipt has already been handled.");
+            return;
+        }
+        receipts.closePanel();
+        ReceiptAlerts.clear(this, key);
+        Ledger.Entry entry = item.entryIn(ledger);
+        trackEditor(TransactionEditor.receipt(ui, item, entry, changed -> finishReceipt(key, changed, false),
+                (previous, close) -> discardReceipt(key, close, true),
+                close -> discardReceipt(key, close, false)));
+    }
+
+    private void trackEditor(Panels.Surface editor) {
         transactionEditor = editor;
         editor.setOnDismissListener(dialog -> {
-            if (transactionEditor == editor) transactionEditor = null;
+            if (transactionEditor != editor) return;
+            transactionEditor = null;
+            String waiting = queuedReceipt;
+            queuedReceipt = null;
+            if (waiting != null) shell.post(() -> openReceipt(waiting));
         });
+    }
+
+    private void discardReceipt(String key, Runnable closeEditor, boolean posted) {
+        String text = posted ? "The imported transaction will be removed from your ledger."
+                : "This receipt will be removed from your review inbox.";
+        Panels.confirm(ui, posted ? "Delete transaction?" : "Dismiss receipt?", text,
+                posted ? "Delete" : "Dismiss", () -> {
+                    if (!finishReceipt(key, null, true)) return false;
+                    closeEditor.run();
+                    return true;
+                });
+    }
+
+    private boolean finishReceipt(String key, Ledger.Entry entry, boolean discard) {
+        if (!storageReadable) {
+            toast("Could not save to this device.");
+            return false;
+        }
+        writingLedger = true;
+        try {
+            synchronized (LedgerStore.LOCK) {
+                ReceiptInbox inbox = new ReceiptInbox(this);
+                ledger = discard ? inbox.dismiss(key) : inbox.complete(key, entry);
+                ledgerRevision = store.preferences.getString(LedgerStore.KEY, null);
+            }
+        } catch (IOException | JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
+            toast("Could not save this receipt.");
+            return false;
+        } finally {
+            writingLedger = false;
+        }
+        ReceiptAlerts.clear(this, key);
+        receipts.updateItems();
+        FinaxceWidgets.refresh(this, ledger);
+        render();
+        toast(discard ? "Receipt dismissed" : "Receipt details saved");
+        return true;
     }
 
     private void confirmDelete(Ledger.Entry entry, Runnable closeEditor) {
         Panels.confirm(ui, "Delete transaction?", "“" + entry.description + "” will be removed from the ledger.", "Delete", () -> {
-            if (!save(ledger.withoutEntry(entry.id))) return false;
+            if (!save(current -> current.withoutEntry(entry.id))) return false;
             closeEditor.run();
             render();
             toast("Transaction deleted");
@@ -741,7 +873,7 @@ public final class MainActivity extends Activity {
         dialog.action("Cancel", false, false, dialog::dismiss);
         dialog.action("Save", true, false, () -> {
             Long cents = ui.readAmount(amount, true);
-            if (cents != null && save(ledger.withLimit(selected, category, cents))) {
+            if (cents != null && save(current -> current.withLimit(selected, category, cents))) {
                 dialog.dismiss();
                 render();
                 toast("Budget updated");
@@ -754,21 +886,49 @@ public final class MainActivity extends Activity {
         Panels.confirm(ui, "Remove demo data?",
                 "Sample balances and transactions will be removed. Transactions and budget limits you added will stay.",
                 "Remove demo data", () -> {
-                    if (!save(ledger.withoutDemo())) return false;
+                    if (!save(Ledger::withoutDemo)) return false;
                     render();
                     toast("Demo data removed");
                     return true;
                 });
     }
 
-    private boolean save(Ledger updated) {
-        if (!storageReadable || !store.save(updated)) {
+    private boolean save(UnaryOperator<Ledger> change) {
+        if (!storageReadable) {
             toast("Could not save to this device.");
             return false;
         }
-        ledger = updated;
+        writingLedger = true;
+        try {
+            synchronized (LedgerStore.LOCK) {
+                ledger = store.update(LocalDate.now(), change);
+                ledgerRevision = store.preferences.getString(LedgerStore.KEY, null);
+            }
+        } catch (IOException | JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
+            toast("Could not save to this device.");
+            return false;
+        } finally {
+            writingLedger = false;
+        }
         FinaxceWidgets.refresh(this, ledger);
         return true;
+    }
+
+    private void refreshLedger() {
+        if (!storageReadable) return;
+        try {
+            synchronized (LedgerStore.LOCK) {
+                String revision = store.preferences.getString(LedgerStore.KEY, null);
+                if (Objects.equals(revision, ledgerRevision)) return;
+                ledger = store.load(LocalDate.now());
+                ledgerRevision = revision;
+            }
+            render();
+            receipts.updateItems();
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
+            storageReadable = false;
+            toast("Finaxce could not read saved data.");
+        }
     }
 
     private void hideKeyboard() {
