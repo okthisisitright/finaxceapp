@@ -87,15 +87,9 @@ final class HeroArt extends View {
         scene.setHasAlpha(false);
         Canvas recording = new Canvas(scene);
         recording.scale((float) scene.getWidth() / w, (float) scene.getHeight() / h);
-        if (ThemeGallery.hasArtwork(appearance)) {
-            pictures.gallery.draw(getContext(), recording, appearance, ThemeGallery.Scene.HERO, w, h);
-            fill(recording, texture);
-            paint.setShader(null);
-        } else {
-            picture = pictures.get(getContext(), appearance);
-            prepareScene(w, h);
-            drawScene(recording);
-        }
+        picture = pictures.get(getContext(), appearance);
+        prepareScene(w, h);
+        drawScene(recording);
         pictures.scenes.put(key, scene);
         contours.clear();
     }

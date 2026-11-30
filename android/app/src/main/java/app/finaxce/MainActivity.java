@@ -319,16 +319,35 @@ public final class MainActivity extends Activity {
         TextView title = ui.text(page.label, 41, appearance.ink, true);
         title.setLetterSpacing(-.064f);
         ui.markHeading(title);
-        ui.addBelow(header, title, MATCH, WRAP, 15);
 
         TextView date = ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)),
                 14, appearance.muted, false);
         date.setLetterSpacing(.015f);
-        ui.addBelow(header, date, MATCH, WRAP, 5);
         if (ThemeGallery.hasArtwork(appearance)) {
             ThemeGallery.Scene scene = page == Page.TRANSACTIONS ? ThemeGallery.Scene.ACTIVITY
                     : page == Page.BUDGETS ? ThemeGallery.Scene.BUDGETS : ThemeGallery.Scene.ACCOUNTS;
-            ui.addBelow(header, new ThemeGallery.Band(ui, pictures.gallery, scene), MATCH, ui.dp(74), 11);
+            boolean left = appearance == Appearance.MYSTERY && page == Page.ACCOUNTS;
+            header.setClipChildren(false);
+            header.setClipToPadding(false);
+            FrameLayout masthead = new FrameLayout(ui.context);
+            masthead.setClipChildren(false);
+            masthead.setMinimumHeight(ui.dp(101));
+            View art = pictures.gallery.plate(ui.context, appearance, scene);
+            FrameLayout.LayoutParams artSpace = new FrameLayout.LayoutParams(ui.dp(174), ui.dp(101),
+                    (left ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM);
+            if (left) artSpace.leftMargin = -ui.dp(18);
+            else artSpace.rightMargin = -ui.dp(18);
+            masthead.addView(art, artSpace);
+
+            LinearLayout labels = ui.column();
+            labels.setPadding(left ? ui.dp(117) : 0, ui.dp(11), 0, ui.dp(9));
+            labels.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
+            ui.addBelow(labels, date, MATCH, WRAP, 5);
+            masthead.addView(labels, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
+            ui.addBelow(header, masthead, MATCH, WRAP, 3);
+        } else {
+            ui.addBelow(header, title, MATCH, WRAP, 15);
+            ui.addBelow(header, date, MATCH, WRAP, 5);
         }
         return header;
     }
@@ -444,11 +463,10 @@ public final class MainActivity extends Activity {
     private void buildOverview(LinearLayout screen) {
         DashboardCards cards = new DashboardCards(ui, pictures, ledger, month, today, showBalance);
         ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), visible -> showBalance = visible), MATCH, WRAP, 0);
-        if (ThemeGallery.hasArtwork(appearance)) {
-            ui.addBelow(screen, new ThemeGallery.Band(ui, pictures.gallery, ThemeGallery.Scene.ENSEMBLE),
-                    MATCH, ui.dp(94), 13);
-        }
         ui.addBelow(screen, cards.cashFlow(range, selected -> range = selected), MATCH, WRAP, 15);
+        if (ThemeGallery.hasArtwork(appearance)) {
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.FEATURE), MATCH, ui.dp(152), 15);
+        }
 
         LinearLayout recent = ui.card();
         LinearLayout heading = ui.sectionHeader("Recent transactions");
@@ -466,6 +484,29 @@ public final class MainActivity extends Activity {
         }
         ui.addBelow(screen, recent, MATCH, WRAP, 15);
         ui.addBelow(screen, cards.spending(), MATCH, WRAP, 15);
+        if (ThemeGallery.hasArtwork(appearance)) {
+            ui.addBelow(screen, editorial(ThemeGallery.Scene.CLOSING), MATCH, ui.dp(128), 15);
+        }
+    }
+
+    private FrameLayout editorial(ThemeGallery.Scene scene) {
+        FrameLayout image = new FrameLayout(ui.context);
+        image.setBackground(ui.block(appearance.heroBase, 24));
+        image.setClipToOutline(true);
+        image.addView(pictures.gallery.plate(ui.context, appearance, scene),
+                new FrameLayout.LayoutParams(MATCH, MATCH));
+        if (appearance == Appearance.GRID_LEGENDS) {
+            String subject = scene == ThemeGallery.Scene.FEATURE ? "Ferrari 499P · No. 51" : "Marc Márquez · Brno";
+            TextView caption = ui.text(subject, 14, appearance.heroInk, true);
+            caption.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
+            caption.setBackground(ui.block(0xe51b1617, 18));
+            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(WRAP, WRAP,
+                    Gravity.START | Gravity.BOTTOM);
+            position.setMarginStart(ui.dp(12));
+            position.bottomMargin = ui.dp(12);
+            image.addView(caption, position);
+        }
+        return image;
     }
 
     private void addMonthPicker(LinearLayout screen) {

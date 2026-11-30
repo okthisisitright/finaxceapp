@@ -12,6 +12,8 @@ Tap the eye beside Income and Expenses to reveal the Overview balance and monthl
 
 Long-press a blank spot on your Android home screen and choose **Widgets**. Add **Quick add** for separate Expense and Income buttons, or add **Budget pulse** to see this month's budget usage and open Budgets. Budget pulse shows a percentage on the home screen. Both widgets follow the current app theme.
 
+The two illustrated themes bundle finished compositions and decode them off the UI thread. [Artwork credits and photo licenses](app/src/main/assets/theme-art/credits.md)
+
 ## Build from source
 
 Open the `android` directory in Android Studio with JDK 17, Android SDK Platform 35, and Build Tools 35.0.1. The Gradle wrapper pins and verifies Gradle 8.10.2. Run `./gradlew :app:assembleDebug` to build a development APK at `app/build/outputs/apk/debug/app-debug.apk`.

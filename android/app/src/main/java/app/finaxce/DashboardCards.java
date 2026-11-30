@@ -46,7 +46,10 @@ final class DashboardCards {
         FrameLayout card = new FrameLayout(ui.context);
         card.setBackground(ui.block(theme.heroBase, 29));
         card.setClipToOutline(true);
-        card.addView(new HeroArt(ui.context, theme, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
+        View artwork = ThemeGallery.hasArtwork(theme)
+                ? pictures.gallery.plate(ui.context, theme, ThemeGallery.Scene.HERO)
+                : new HeroArt(ui.context, theme, pictures);
+        card.addView(artwork, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout layer = ui.column();
         layer.setPadding(ui.dp(19), ui.dp(12), ui.dp(19), ui.dp(17));

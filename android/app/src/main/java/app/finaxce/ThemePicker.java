@@ -58,7 +58,9 @@ final class ThemePicker {
         if (mystery) {
             artwork.setBackground(ThemeGallery.backdrop(choice, ui.dp(12)));
         } else {
-            artwork.addView(new HeroArt(ui.context, choice, pictures), new FrameLayout.LayoutParams(MATCH, MATCH));
+            View art = ThemeGallery.hasArtwork(choice) ? pictures.gallery.preview(ui.context, choice)
+                    : new HeroArt(ui.context, choice, pictures);
+            artwork.addView(art, new FrameLayout.LayoutParams(MATCH, MATCH));
         }
         TextView preview = ui.text(mystery ? "???" : "Aa", 33, choice.heroInk, true);
         if (choice.serifBalance) preview.setTypeface(ui.type.display);
