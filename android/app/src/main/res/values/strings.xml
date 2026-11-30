@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Finaxce</string>
+    <string name="widget_quick_title">Quick add</string>
+    <string name="widget_budget_title">Budget pulse</string>
+    <string name="widget_expense">− Expense</string>
+    <string name="widget_income">+ Income</string>
+    <string name="widget_quick_description">Open a new expense or income entry.</string>
+    <string name="widget_budget_description">See monthly budget usage and open Budgets.</string>
+    <string name="widget_no_budget">Set a budget</string>
+    <string name="widget_budget_unavailable">Budget unavailable</string>
+    <string name="widget_budget_percentage">%1$s%% used</string>
+    <string name="widget_expense_description">Add an expense</string>
+    <string name="widget_income_description">Add income</string>
+</resources>

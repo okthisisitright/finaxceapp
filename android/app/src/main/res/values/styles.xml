@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launch_background">#171023</color>
+    <style name="Theme.Finaxce" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowBackground">#101711</item>
+        <item name="android:colorAccent">#D7F88B</item>
+        <item name="android:colorControlActivated">#D7F88B</item>
+        <item name="android:statusBarColor">#101711</item>
+        <item name="android:navigationBarColor">#131D15</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+    <style name="Theme.Finaxce.Starting" parent="Theme.Finaxce">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:statusBarColor">@color/launch_background</item>
+        <item name="android:navigationBarColor">@color/launch_background</item>
+    </style>
+    <style name="WidgetTheme.Daybreak" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#2C6548</item>
+        <item name="android:windowBackground">#E8F3EB</item>
+    </style>
+    <style name="WidgetTheme.Afterhours" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#EEFA96</item>
+        <item name="android:windowBackground">#161221</item>
+    </style>
+    <style name="WidgetTheme.Cobalt" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#183FAE</item>
+        <item name="android:windowBackground">#E9EEF6</item>
+    </style>
+    <style name="WidgetTheme.Mystery" parent="Theme.Finaxce">
+        <item name="android:colorAccent">#FFB6DC</item>
+        <item name="android:colorControlActivated">#FFB6DC</item>
+        <item name="android:windowBackground">#1B1225</item>
+    </style>
+    <style name="WidgetTheme.GridLegends" parent="Theme.Finaxce">
+        <item name="android:colorAccent">#FFBC85</item>
+        <item name="android:colorControlActivated">#FFBC85</item>
+        <item name="android:windowBackground">#171716</item>
+    </style>
+</resources>
