@@ -49,15 +49,15 @@ final class Ledger {
     }
 
     static final class Category {
-        static final Category HOUSING = new Category("HOUSING", "Housing & bills", 0xffd7f88b, false, "home");
-        static final Category FOOD = new Category("FOOD", "Food & groceries", 0xff83cfaa, false, "basket");
-        static final Category SHOPPING = new Category("SHOPPING", "Shopping", 0xff609a82, false, "bag");
-        static final Category TRANSPORT = new Category("TRANSPORT", "Transport", 0xffb0a9e6, false, "transport");
-        static final Category SUBSCRIPTIONS = new Category("SUBSCRIPTIONS", "Subscriptions", 0xffe9bb88, false, "play");
-        static final Category OTHER = new Category("OTHER", "Other", 0xffadbda7, false, "dots");
-        static final Category SALARY = new Category("SALARY", "Salary", 0xffb8ea96, true, "work");
-        static final Category FREELANCE = new Category("FREELANCE", "Freelance", 0xff83cfaa, true, "work");
-        static final Category OTHER_INCOME = new Category("OTHER_INCOME", "Other income", 0xffa8c5aa, true, "in");
+        static final Category HOUSING = new Category("HOUSING", "Housing & bills", 0xffd7f88b, false, "home", 170000);
+        static final Category FOOD = new Category("FOOD", "Food & groceries", 0xff83cfaa, false, "basket", 65000);
+        static final Category SHOPPING = new Category("SHOPPING", "Shopping", 0xff609a82, false, "bag", 40000);
+        static final Category TRANSPORT = new Category("TRANSPORT", "Transport", 0xffb0a9e6, false, "transport", 26000);
+        static final Category SUBSCRIPTIONS = new Category("SUBSCRIPTIONS", "Subscriptions", 0xffe9bb88, false, "play", 12000);
+        static final Category OTHER = new Category("OTHER", "Other", 0xffadbda7, false, "dots", 15000);
+        static final Category SALARY = new Category("SALARY", "Salary", 0xffb8ea96, true, "work", 0);
+        static final Category FREELANCE = new Category("FREELANCE", "Freelance", 0xff83cfaa, true, "work", 0);
+        static final Category OTHER_INCOME = new Category("OTHER_INCOME", "Other income", 0xffa8c5aa, true, "in", 0);
         static final List<Category> DEFAULTS = Collections.unmodifiableList(Arrays.asList(
                 HOUSING, FOOD, SHOPPING, TRANSPORT, SUBSCRIPTIONS, OTHER, SALARY, FREELANCE, OTHER_INCOME));
 
@@ -67,16 +67,19 @@ final class Ledger {
         final boolean income;
         final String icon;
 
-        Category(String id, String label, int color, boolean income, String icon) {
+        final long starterPkrLimit;
+
+        Category(String id, String label, int color, boolean income, String icon, long starterPkrLimit) {
             this.id = id;
             this.label = label;
             this.color = color;
             this.income = income;
             this.icon = icon;
+            this.starterPkrLimit = starterPkrLimit;
         }
 
         static Category custom(String id, String label) {
-            return new Category(id, label, 0xffb0a9e6, false, "dots");
+            return new Category(id, label, 0xffb0a9e6, false, "dots", 0);
         }
 
         @Override public String toString() { return label; }
@@ -335,7 +338,7 @@ final class Ledger {
 
     Ledger withLimit(YearMonth month, Category category, long cents) {
         Map<String, Long> updated = new HashMap<>(limits);
-        if (cents > 0) updated.put(limitKey(month, category), cents);
+        if (cents > 0 || starterLimit(category) > 0) updated.put(limitKey(month, category), cents);
         else updated.remove(limitKey(month, category));
         return new Ledger(entries, updated, categories, accounts, currency);
     }
@@ -381,7 +384,11 @@ final class Ledger {
     }
 
     long limit(YearMonth month, Category category) {
-        return limits.getOrDefault(limitKey(month, category), 0L);
+        return limits.getOrDefault(limitKey(month, category), starterLimit(category));
+    }
+
+    private long starterLimit(Category category) {
+        return currency == Currency.PKR ? category.starterPkrLimit : 0;
     }
 
     static final class Budget {

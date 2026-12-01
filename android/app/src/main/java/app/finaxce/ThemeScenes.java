@@ -14,6 +14,8 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.PathInterpolator;
 
 
@@ -97,13 +99,30 @@ final class ThemeScenes {
         }
     }
 
-    static Bitmap capture(View view) {
+    static Bitmap capture(View view, Window... panels) {
         float scale = Math.min(.72f, 1080f / Math.max(view.getWidth(), view.getHeight()));
         Bitmap picture = Bitmap.createBitmap(Math.max(1, Math.round(view.getWidth() * scale)),
                 Math.max(1, Math.round(view.getHeight() * scale)), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(picture);
         canvas.scale((float) picture.getWidth() / view.getWidth(), (float) picture.getHeight() / view.getHeight());
         view.draw(canvas);
+        int[] screenOrigin = new int[2];
+        view.getLocationOnScreen(screenOrigin);
+        int[] panelOrigin = new int[2];
+        for (Window panel : panels) {
+            if (panel == null) continue;
+            View decor = panel.getDecorView();
+            if (!decor.isShown() || decor.getWidth() == 0 || decor.getHeight() == 0) continue;
+            WindowManager.LayoutParams attributes = panel.getAttributes();
+            if ((attributes.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
+                canvas.drawColor(Math.round(attributes.dimAmount * 255) << 24);
+            }
+            decor.getLocationOnScreen(panelOrigin);
+            canvas.save();
+            canvas.translate(panelOrigin[0] - screenOrigin[0], panelOrigin[1] - screenOrigin[1]);
+            decor.draw(canvas);
+            canvas.restore();
+        }
         return picture;
     }
 
@@ -131,6 +150,7 @@ final class ThemeScenes {
             this.origin = origin;
             pixelOrder = destination == Appearance.AFTERHOURS ? new float[COLUMNS * ROWS] : null;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setClickable(true);
         }
 
         @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
@@ -164,10 +184,6 @@ final class ThemeScenes {
                 }
             });
             motion.start();
-        }
-
-        void stop() {
-            if (motion != null) motion.cancel();
         }
 
         @Override protected void onDraw(Canvas canvas) {

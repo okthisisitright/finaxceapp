@@ -81,7 +81,7 @@ final class LedgerBackup {
         LedgerStore store = new LedgerStore(context);
         synchronized (LedgerStore.LOCK) {
             Ledger current = store.load(LocalDate.now());
-            boolean modified = current.hasAmounts() || current.accounts.size() > Ledger.Account.DEFAULTS.size()
+            boolean modified = !current.entries.isEmpty() || !current.limits.isEmpty() || current.accounts.size() > Ledger.Account.DEFAULTS.size()
                     || current.categories.size() > Ledger.Category.DEFAULTS.size()
                     || new JSONObject(store.preferences.getString(ReceiptInbox.KEY, "{}")).length() > 0;
             if (modified) throw new Ledger.Invalid("Restore requires a fresh ledger with no records, custom accounts or categories.");

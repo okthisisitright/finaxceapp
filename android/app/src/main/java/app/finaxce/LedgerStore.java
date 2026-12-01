@@ -100,7 +100,7 @@ final class LedgerStore {
                 throw new JSONException("Invalid budget limit");
             }
             YearMonth.parse(parts[0]);
-            if (amount > 0) limits.put(key, amount);
+            limits.put(key, amount);
         }
         return new Ledger(entries, limits, new ArrayList<>(categories.values()), new ArrayList<>(accounts.values()),
                 Ledger.Currency.valueOf(root.optString("currency", "PKR")));

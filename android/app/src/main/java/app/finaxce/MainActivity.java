@@ -25,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -404,7 +405,6 @@ public final class MainActivity extends Activity {
     private LinearLayout brandRow(boolean hero) {
         LinearLayout brandRow = ui.row();
         int ink = hero ? appearance.heroInk : appearance.ink;
-        int control = hero ? Appearance.alpha(appearance.heroBase, 224) : appearance.surface;
         View badge = LaunchScene.mark(ui);
         brandRow.addView(badge, new LinearLayout.LayoutParams(ui.dp(35), ui.dp(35)));
         TextView brand = ui.text("finaxce.", 23, ink, true);
@@ -417,55 +417,60 @@ public final class MainActivity extends Activity {
                 Math.max(ui.dp(34), Math.round(ui.sp(23) * 1.16f)), 1f);
         brandSpace.setMarginStart(ui.dp(8));
         brandRow.addView(brand, brandSpace);
-        FrameLayout settings = ui.tile("settings", ink, control, 48, 16);
-        settings.setContentDescription("Settings");
-        settings.setBackground(ui.touch(control, 16));
-        settings.setFocusable(true);
-        settings.setOnClickListener(view -> showSettings());
-        Motion.press(settings);
-        ui.addSpaced(brandRow, settings, ui.dp(48), ui.dp(48), 4);
         return brandRow;
 
     }
 
-    private void selectTheme(Appearance selected, int[] previewOrigin) {
-        if (selected == appearance) return;
-        if (!appearanceSettings.edit().putString("theme", selected.name()).commit()) {
-            toast("Could not save the theme.");
+    private void selectTheme(Appearance selected, int[] origin, Panels.Surface settings, Panels.Surface picker) {
+        if (themeOverlay != null) return;
+        if (selected == appearance) {
+            picker.dismiss();
             return;
         }
+        if (!appearanceSettings.edit().putString("theme", selected.name()).commit()) {
+            android.widget.Toast.makeText(this, "Could not save the theme.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ThemeScenes.Reveal reveal = null;
+        if (ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0) {
+            Bitmap outgoing = ThemeScenes.capture(shell, settings.getWindow(), picker.getWindow());
+            int[] location = new int[2];
+            shell.getLocationOnScreen(location);
+            origin[0] -= location[0];
+            origin[1] -= location[1];
+            reveal = new ThemeScenes.Reveal(this, outgoing, selected, origin);
+            themeOverlay = reveal;
+            shell.addView(reveal, new FrameLayout.LayoutParams(MATCH, MATCH));
+        }
+
         if (notice != null) {
             shell.removeView(notice);
             notice = null;
         }
-
-        Bitmap snapshot = ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0
-                ? ThemeScenes.capture(shell) : null;
-        if (themeOverlay != null) themeOverlay.stop();
-        ThemeScenes.Reveal reveal = null;
-        if (snapshot != null) {
-            int[] layerOrigin = new int[2];
-            shell.getLocationOnScreen(layerOrigin);
-            previewOrigin[0] -= layerOrigin[0];
-            previewOrigin[1] -= layerOrigin[1];
-            reveal = new ThemeScenes.Reveal(this, snapshot, selected, previewOrigin);
-            shell.addView(reveal, new FrameLayout.LayoutParams(MATCH, MATCH));
-        }
-
-        Viewport old = viewport();
+        viewports.remove(Page.OVERVIEW);
+        page = Page.OVERVIEW;
         appearance = selected;
         ui = new UiKit(appearance.widgetContext(this), appearance, typography);
         dock = null;
-        render(old, 0);
+        render(null, 0);
         FinaxceWidgets.refresh(this, ledger);
-        if (reveal != null) {
-            ThemeScenes.Reveal active = reveal;
-            themeOverlay = active;
+
+        if (reveal == null) {
+            picker.dismissNow();
+            settings.dismissNow();
+            return;
+        }
+        ThemeScenes.Reveal active = reveal;
+        OneShotPreDrawListener.add(active, () -> active.postOnAnimation(() -> {
+            if (isDestroyed()) return;
+            picker.dismissNow();
+            settings.dismissNow();
             active.start(() -> {
                 shell.removeView(active);
-                if (themeOverlay == active) themeOverlay = null;
+                themeOverlay = null;
             });
-        }
+        }));
     }
 
     private void navigate(Page destination) {
@@ -618,8 +623,7 @@ public final class MainActivity extends Activity {
         List<Ledger.Category> categories = ledger.categories(false);
         categories.removeIf(category -> ledger.limit(month, category) <= 0);
         categories.sort(Comparator.comparingDouble((Ledger.Category category) ->
-                (double) ledger.spent(month, category) / ledger.limit(month, category)).reversed()
-                .thenComparing(category -> category.label));
+                (double) ledger.spent(month, category) / ledger.limit(month, category)).reversed());
         Ledger.Budget budget = ledger.monthlyBudget(month);
         long limitTotal = budget.limit;
         long spentTotal = budget.spent;
@@ -746,10 +750,8 @@ public final class MainActivity extends Activity {
 
         content.addView(ui.sectionHeader("Appearance"));
         Button theme = ui.button("Theme · " + appearance.label, appearance.ink, appearance.raised, 48);
-        theme.setOnClickListener(view -> {
-            sheet.dismissNow();
-            ThemePicker.show(ui, pictures, this::selectTheme);
-        });
+        theme.setOnClickListener(view -> ThemePicker.show(ui, pictures,
+                (selected, origin, picker) -> selectTheme(selected, origin, sheet, picker)));
         ui.addBelow(content, theme, MATCH, WRAP, 8);
 
         ui.addBelow(content, ui.sectionHeader("Ledger"), MATCH, WRAP, 16);
@@ -785,7 +787,7 @@ public final class MainActivity extends Activity {
         });
         ui.addBelow(content, export, MATCH, WRAP, 7);
         Button restore = ui.button("Restore backup", appearance.action, appearance.raised, 48);
-        restore.setEnabled(storageReadable && !ledger.hasAmounts()
+        restore.setEnabled(storageReadable && ledger.entries.isEmpty() && ledger.limits.isEmpty()
                 && ledger.accounts.size() == Ledger.Account.DEFAULTS.size()
                 && ledger.categories.size() == Ledger.Category.DEFAULTS.size());
         restore.setOnClickListener(view -> {
@@ -1014,6 +1016,13 @@ public final class MainActivity extends Activity {
         ui.addBelow(layout, ui.text("Set the limit to zero to remove it for this month.",
                 13, appearance.muted, false), MATCH, WRAP, 6);
         Panels.Surface dialog = new Panels.Surface(ui, category.label + " budget", layout, true);
+        dialog.action("Remove", false, true, () -> {
+            if (save(current -> current.withLimit(selected, category, 0))) {
+                dialog.dismiss();
+                render();
+                toast("Budget removed for " + selected.format(Ledger.MONTH));
+            }
+        });
         dialog.action("Cancel", false, false, dialog::dismiss);
         dialog.action("Save", true, false, () -> {
             Long cents = ui.readAmount(amount, true);

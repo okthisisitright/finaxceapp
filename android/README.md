@@ -2,15 +2,15 @@
 
 Finaxce is an Android app for tracking transactions, cash flow, monthly category budgets, and account balances. It requires Android 8.0 or newer and stores the ledger on the device.
 
-## Test build
+## Install
 
-Install Finaxce Test alongside the existing app. Its ledger starts empty with PKR selected and all built-in accounts at zero. It uses a separate Android app ID. Use **Settings → Export backup** to save test records, then **Restore backup** in an empty ledger to bring them over. Folder permissions must be granted again in each installation.
+Download the signed [Finaxce.apk](https://github.com/okthisisitright/finaxceapp/raw/refs/heads/codex/android-app/Finaxce.apk) and open it on Android. A fresh install starts with PKR selected, zero account balances, and no transactions. Installing over an earlier Finaxce release carries over the ledger you entered. Use **Settings → Export backup** in Finaxce Test and **Restore backup** in an empty production ledger to move records from the separate test app. Choose your receipt folder again after moving to production.
 
-Open **Settings** using the gear or the button at the bottom of Overview. Pick **Canopy**, **Daybreak**, **Afterhours**, or **Cobalt**. You can choose a base currency before saving amounts. The eye beside Income and Expenses controls balance visibility.
+Open **Settings** at the bottom of Overview. Pick **Canopy**, **Daybreak**, **Afterhours**, or **Cobalt**. Switching themes returns you to the balance card at the top of Overview. You can choose a base currency before saving amounts. The eye beside Income and Expenses controls balance visibility.
 
 ## Budgets and accounts
 
-Use **New budget** at the bottom of Budgets to set a monthly limit for an existing or new category. The highest percentages used appear first. Budget totals and Budget Pulse measure spending in categories with an active limit.
+PKR ledgers start with the six original monthly budget limits. Use **Edit** to adjust or remove a limit for the selected month. Use **New budget** at the bottom of Budgets to add a limit for an existing or new category. The highest percentages used appear first. Budget totals and Budget Pulse measure spending in categories with an active limit.
 
 Use **Add account** at the bottom of Accounts for a bank or cash account, receivable, or payable. Receivables count as income when recorded and payables count as expenses when recorded. **Collect payment** and **Pay balance** settle those amounts through a cash account. Settlements and account transfers do not change income, expenses, or category spending.
 
@@ -30,7 +30,7 @@ Receipt text recognition runs on the device using the bundled [ML Kit text recog
 
 ## Build from source
 
-Open the `android` directory in Android Studio with JDK 17, Android SDK Platform 35, and Build Tools 35.0.1. The Gradle wrapper pins and verifies Gradle 8.10.2. Run `./gradlew :app:assemblePreview` to build the test variant at `app/build/outputs/apk/preview/app-preview-unsigned.apk`.
+Open the `android` directory in Android Studio with JDK 17, Android SDK Platform 35, and Build Tools 35.0.1. The Gradle wrapper pins and verifies Gradle 8.10.2. Run `./gradlew :app:assembleRelease` to build the unsigned production variant at `app/build/outputs/apk/release/app-release-unsigned.apk`.
 
 `FinaxceDock` owns tab gestures and uses AndroidX DynamicAnimation. Activity uses RecyclerView to display long transaction histories. The native dialogs in `Panels` provide custom surfaces, and `ThemeScenes` owns the background art and theme transitions. The app respects Android’s animator setting. The fonts and their licenses are bundled in `app/src/main/assets/fonts/`.
 

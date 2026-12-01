@@ -6,15 +6,17 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.function.BiConsumer;
-
 import static app.finaxce.UiKit.MATCH;
 import static app.finaxce.UiKit.WRAP;
 
 final class ThemePicker {
     private ThemePicker() {}
 
-    static void show(UiKit ui, HeroArt.Pictures pictures, BiConsumer<Appearance, int[]> select) {
+    interface Selection {
+        void select(Appearance theme, int[] origin, Panels.Surface picker);
+    }
+
+    static void show(UiKit ui, HeroArt.Pictures pictures, Selection selection) {
         LinearLayout grid = ui.column();
         Panels.Surface dialog = new Panels.Surface(ui, "App theme", grid, true);
 
@@ -30,8 +32,7 @@ final class ThemePicker {
                     card.getLocationOnScreen(origin);
                     origin[0] += card.getWidth() / 2;
                     origin[1] += card.getHeight() / 2;
-                    dialog.dismissNow();
-                    select.accept(choice, origin);
+                    selection.select(choice, origin, dialog);
                 });
                 row.addView(card, ui.weighted(column == 0 ? 0 : 10));
             }

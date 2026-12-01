@@ -191,16 +191,6 @@ final class Art {
                     line(canvas, 5, 12, 19, 12);
                     line(canvas, 12, 5, 12, 19);
                     break;
-                case "settings":
-                    canvas.drawCircle(12, 12, 7.2f, paint);
-                    canvas.drawCircle(12, 12, 2.7f, paint);
-                    for (int tooth = 0; tooth < 8; tooth++) {
-                        double angle = tooth * Math.PI / 4;
-                        float x = (float) Math.cos(angle);
-                        float y = (float) Math.sin(angle);
-                        canvas.drawLine(12 + x * 7.2f, 12 + y * 7.2f, 12 + x * 9.2f, 12 + y * 9.2f, paint);
-                    }
-                    break;
                 case "palette":
                     canvas.drawArc(3, 3, 21, 21, 15, 305, false, paint);
                     line(canvas, 20.5f, 14.1f, 16.4f, 14.1f, 14.5f, 16, 15.4f, 19.5f);
