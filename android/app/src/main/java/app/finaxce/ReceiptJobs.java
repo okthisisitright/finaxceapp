@@ -26,7 +26,7 @@ public final class ReceiptJobs extends JobService {
             scheduler.cancel(CONTINUE);
         }
         ReceiptWatch.Config config = ReceiptWatch.config(context);
-        if (!config.enabled) return;
+        if (!config.enabled || !ReceiptWatch.isPkr(context)) return;
         ComponentName service = new ComponentName(context, ReceiptJobs.class);
         if (scheduler.getPendingJob(PERIODIC) == null) {
             schedule(scheduler, new JobInfo.Builder(PERIODIC, service)
@@ -58,7 +58,7 @@ public final class ReceiptJobs extends JobService {
             running.remove(id);
             jobFinished(parameters, false);
             ReceiptWatch.Config config = ReceiptWatch.config(this);
-            if (!config.enabled) return;
+            if (!config.enabled || !ReceiptWatch.isPkr(this)) return;
             JobScheduler scheduler = getSystemService(JobScheduler.class);
             ComponentName service = new ComponentName(this, ReceiptJobs.class);
             if (id == CHANGES || scheduler.getPendingJob(CHANGES) == null) {

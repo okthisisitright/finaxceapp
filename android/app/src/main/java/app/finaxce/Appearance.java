@@ -21,15 +21,7 @@ enum Appearance {
     COBALT("Cobalt", "Midnight blue · studio photography", true, false,
             0xffe9eef6, 0xfffcfdff, 0xffdce6f3, 0xffcad8ec, 0xff142039, 0xff4d617e,
             0xff183fae, 0xfff9fbff, 0xff193f9c, 0xff167057, 0xffa43548, 0xff091c3c,
-            0xfff6f9ff, 0xffdce8fa, 0xffd6eeff, 0xffa4e0d6),
-    MYSTERY("???", "???", false, true,
-            0xff201226, 0xff301b35, 0xff402546, 0xff674368, 0xffffeff8, 0xffdbc4dc,
-            0xffffadd9, 0xff41172e, 0xffffb7de, 0xffaee6d7, 0xffffa4b0, 0xff25132e,
-            0xfffff0f9, 0xffecd5e9, 0xffffafde, 0xffbaefe4),
-    GRID_LEGENDS("Grid Legends", "Asphalt · racing red", false, false,
-            0xff171716, 0xff242220, 0xff312e29, 0xff49413b, 0xfffff4e6, 0xffd0bfb2,
-            0xffffb16e, 0xff2f1911, 0xffffbc85, 0xffafe4cb, 0xffff9b92, 0xff231819,
-            0xfffff2e8, 0xffead2c3, 0xffffad76, 0xffa2dbbf);
+            0xfff6f9ff, 0xffdce8fa, 0xffd6eeff, 0xffa4e0d6);
 
     final String label;
     final String description;
@@ -91,8 +83,6 @@ enum Appearance {
             case DAYBREAK: style = R.style.WidgetTheme_Daybreak; break;
             case AFTERHOURS: style = R.style.WidgetTheme_Afterhours; break;
             case COBALT: style = R.style.WidgetTheme_Cobalt; break;
-            case MYSTERY: style = R.style.WidgetTheme_Mystery; break;
-            case GRID_LEGENDS: style = R.style.WidgetTheme_GridLegends; break;
             default: style = R.style.Theme_Finaxce; break;
         }
         return new ContextThemeWrapper(base, style);

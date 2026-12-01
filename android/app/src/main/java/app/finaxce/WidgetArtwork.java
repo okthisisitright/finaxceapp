@@ -19,15 +19,13 @@ final class WidgetArtwork {
 
     private WidgetArtwork() {}
 
-    static Bitmap card(Context context, Appearance theme, boolean budget, float aspect) {
-        boolean illustrated = ThemeGallery.hasArtwork(theme);
+    static Bitmap card(Context context, Appearance theme, float aspect) {
         int width = Math.round(Math.max(1.45f, Math.min(3.5f, aspect)) * HEIGHT / 16) * 16;
-        String key = theme.name() + (illustrated && budget ? "/budget/" : "/") + width;
+        String key = theme.name() + "/" + width;
         Bitmap cached = CARDS.get(key);
         if (cached != null) return cached;
 
-        Bitmap picture = illustrated ? ThemeGallery.widget(context, theme, budget)
-                : HeroArt.render(context, theme, PICTURES, width, HEIGHT);
+        Bitmap picture = HeroArt.render(context, theme, PICTURES, width, HEIGHT);
         Bitmap card = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(card);
         Path outline = new Path();
@@ -46,13 +44,11 @@ final class WidgetArtwork {
             canvas.drawRect(0, 0, width, HEIGHT, paint);
         }
 
-        if (!illustrated) {
-            int base = theme == Appearance.DAYBREAK ? 0xfff2faae : theme.heroBase;
-            paint.setShader(new LinearGradient(0, 0, width, 0,
+        int base = theme == Appearance.DAYBREAK ? 0xfff2faae : theme.heroBase;
+        paint.setShader(new LinearGradient(0, 0, width, 0,
                     new int[]{Appearance.alpha(base, 242), Appearance.alpha(base, 155), Color.TRANSPARENT},
                     new float[]{0, .47f, .76f}, Shader.TileMode.CLAMP));
-            canvas.drawRect(0, 0, width, HEIGHT, paint);
-        }
+        canvas.drawRect(0, 0, width, HEIGHT, paint);
         CARDS.put(key, card);
         return card;
     }

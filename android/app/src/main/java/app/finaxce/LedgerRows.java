@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import java.time.LocalDate;
 import java.util.function.Consumer;
+import java.util.Objects;
 
 import static app.finaxce.UiKit.MATCH;
 import static app.finaxce.UiKit.WRAP;
@@ -30,7 +31,7 @@ final class LedgerRows {
         private final TextView value;
         private final TextView date;
         private final FrameLayout tile;
-        private Ledger.Category oldCategory;
+        private String oldIcon;
         private Ledger.Entry bound;
 
         Row(UiKit ui, LocalDate today, boolean detailed, Consumer<Ledger.Entry> edit) {
@@ -74,24 +75,29 @@ final class LedgerRows {
 
         void bind(Ledger.Entry entry) {
             bound = entry;
-            if (oldCategory != entry.category) {
-                oldCategory = entry.category;
+            boolean transfer = entry.isTransfer();
+            String icon = transfer ? "transactions" : entry.category.icon;
+            int color = transfer ? ui.theme.action : entry.category.color;
+            String style = icon + color;
+            if (!style.equals(oldIcon)) {
+                oldIcon = style;
                 tile.removeAllViews();
-                tile.setBackground(ui.block(ui.mutedTile(entry.category.color), 12));
-                tile.addView(new Art.Icon(ui.context, entry.category.icon, ui.theme.categoryInk(entry.category.color)),
+                tile.setBackground(ui.block(ui.mutedTile(color), 12));
+                tile.addView(new Art.Icon(ui.context, icon, ui.theme.categoryInk(color)),
                         new FrameLayout.LayoutParams(ui.dp(21), ui.dp(21), Gravity.CENTER));
             }
             title.setText(entry.description);
-            String category = entry.category.label + (detailed ? " · " + entry.account.label : "");
+            String category = transfer ? entry.account.label + " → " + entry.destination.label
+                    : entry.category.label + (detailed ? " · " + entry.account.label : "");
             subtitle.setText(category);
-            String amount = Ledger.money(entry.cents);
-            value.setText((entry.category.income ? "+" : "−") + amount);
-            value.setTextColor(entry.category.income ? ui.theme.positive : ui.theme.ink);
+            String amount = ui.money(entry.cents);
+            value.setText(transfer ? amount : (entry.category.income ? "+" : "−") + amount);
+            value.setTextColor(!transfer && entry.category.income ? ui.theme.positive : ui.theme.ink);
             String day = entry.date.format(Ledger.DAY);
             if (entry.date.getYear() != today.getYear()) day += ", " + entry.date.getYear();
             date.setText(day);
             setContentDescription(entry.description + ", " + category + ", "
-                    + (entry.category.income ? "income " : "expense ") + amount + ", " + day + ". Edit transaction");
+                    + (transfer ? "transfer " : entry.category.income ? "income " : "expense ") + amount + ", " + day + ". Edit transaction");
         }
     }
 
@@ -107,8 +113,8 @@ final class LedgerRows {
                 }
 
                 @Override public boolean areContentsTheSame(Ledger.Entry first, Ledger.Entry second) {
-                    return first == second || (first.cents == second.cents && first.category == second.category
-                            && first.account == second.account && first.date.equals(second.date)
+                    return first == second || (first.cents == second.cents && Objects.equals(first.category, second.category)
+                            && first.account == second.account && first.destination == second.destination && first.date.equals(second.date)
                             && first.description.equals(second.description));
                 }
             });

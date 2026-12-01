@@ -131,7 +131,7 @@ public final class FinaxceWidgets {
     private static RemoteViews base(Context context, Appearance theme, boolean budget, float aspect) {
         RemoteViews widget = new RemoteViews(context.getPackageName(),
                 budget ? R.layout.widget_budget : R.layout.widget_quick_add);
-        widget.setImageViewBitmap(R.id.widget_art, WidgetArtwork.card(context, theme, budget, aspect));
+        widget.setImageViewBitmap(R.id.widget_art, WidgetArtwork.card(context, theme, aspect));
         widget.setTextColor(R.id.widget_title, theme.heroInk);
         return widget;
     }

@@ -68,16 +68,6 @@ final class ThemeScenes {
                     low = 0x878fafe3;
                     foot = 0xffceddf1;
                     break;
-                case MYSTERY:
-                    high = 0xad8e3e77;
-                    low = 0xa367357a;
-                    foot = 0xff361d45;
-                    break;
-                case GRID_LEGENDS:
-                    high = 0x8b69372b;
-                    low = 0x744e2729;
-                    foot = 0xff29201e;
-                    break;
                 default:
                     high = 0x75395342;
                     low = 0x68788b42;
@@ -220,30 +210,6 @@ final class ThemeScenes {
                     opening.lineTo(width, cobaltBottom - 2 * cobaltTilt);
                     opening.lineTo(0, cobaltBottom);
                     opening.close();
-                    break;
-                case MYSTERY:
-                    float petal = radius * progress;
-                    opening.moveTo(originX - petal, originY);
-                    opening.cubicTo(originX - petal * .55f, originY - petal * 1.22f,
-                            originX + petal * .55f, originY - petal * 1.22f, originX + petal, originY);
-                    opening.cubicTo(originX + petal * .55f, originY + petal * 1.22f,
-                            originX - petal * .55f, originY + petal * 1.22f, originX - petal, originY);
-                    opening.close();
-                    opening.addCircle(originX, originY, petal * progress, Path.Direction.CW);
-                    break;
-                case GRID_LEGENDS:
-                    float row = height / 6;
-                    for (int stripe = 0; stripe < 6; stripe++) {
-                        float top = stripe * row;
-                        float sweep = Math.max(0, Math.min(1,
-                                (progress - stripe * .045f) / (1 - stripe * .045f)));
-                        float reach = (width + row * .76f) * sweep - row * .76f;
-                        opening.moveTo(0, top);
-                        opening.lineTo(reach + row * .76f, top);
-                        opening.lineTo(reach, top + row + 1);
-                        opening.lineTo(0, top + row + 1);
-                        opening.close();
-                    }
                     break;
             }
             int saved = canvas.save();

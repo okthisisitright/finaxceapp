@@ -23,7 +23,7 @@ final class Art {
         private final Appearance appearance;
         private final Typeface typeface;
 
-        Flow(Context context, List<Ledger.FlowPoint> points, Appearance appearance, Typeface typeface) {
+        Flow(Context context, List<Ledger.FlowPoint> points, Appearance appearance, Typeface typeface, Ledger.Currency currency) {
             super(context);
             this.points = points;
             this.appearance = appearance;
@@ -31,8 +31,8 @@ final class Art {
             density = getResources().getDisplayMetrics().density;
             StringBuilder description = new StringBuilder("Cash flow. ");
             for (Ledger.FlowPoint point : points) {
-                description.append(point.label).append(", income ").append(Ledger.money(point.totals.income))
-                        .append(", expenses ").append(Ledger.money(point.totals.expenses)).append(". ");
+                description.append(point.label).append(", income ").append(currency.money(point.totals.income))
+                        .append(", expenses ").append(currency.money(point.totals.expenses)).append(". ");
             }
             setContentDescription(description);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -190,6 +190,16 @@ final class Art {
                 case "add":
                     line(canvas, 5, 12, 19, 12);
                     line(canvas, 12, 5, 12, 19);
+                    break;
+                case "settings":
+                    canvas.drawCircle(12, 12, 7.2f, paint);
+                    canvas.drawCircle(12, 12, 2.7f, paint);
+                    for (int tooth = 0; tooth < 8; tooth++) {
+                        double angle = tooth * Math.PI / 4;
+                        float x = (float) Math.cos(angle);
+                        float y = (float) Math.sin(angle);
+                        canvas.drawLine(12 + x * 7.2f, 12 + y * 7.2f, 12 + x * 9.2f, 12 + y * 9.2f, paint);
+                    }
                     break;
                 case "palette":
                     canvas.drawArc(3, 3, 21, 21, 15, 305, false, paint);

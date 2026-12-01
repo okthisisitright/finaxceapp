@@ -29,8 +29,8 @@ final class BudgetMeter extends View {
         hasLimit = limit > 0;
         fraction = hasLimit ? Math.min(1f, (float) ((double) spent / limit)) : 0f;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-        setContentDescription(title + ", " + Ledger.money(spent) + " spent"
-                + (hasLimit ? " of " + Ledger.money(limit) : ", no limit set"));
+        setContentDescription(title + ", " + ui.money(spent) + " spent"
+                + (hasLimit ? " of " + ui.money(limit) : ", no limit set"));
     }
 
     @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
@@ -95,8 +95,6 @@ final class BudgetMeter extends View {
             case DAYBREAK: return new int[] {0xffffbe72, 0xffd5ed72, 0xff64c4ab};
             case AFTERHOURS: return new int[] {0xffffad77, 0xffeb7eb3, 0xff9a78f5};
             case COBALT: return new int[] {0xfff387b5, 0xffac7bf5, 0xff7188fc};
-            case MYSTERY: return new int[] {0xffffb7dc, 0xffed78ac, 0xff947cf1};
-            case GRID_LEGENDS: return new int[] {0xffffcf71, 0xffff7859, 0xffc42839};
             default: return new int[] {0xffe2ff91, 0xff97db73, 0xff4b9b74};
         }
     }
