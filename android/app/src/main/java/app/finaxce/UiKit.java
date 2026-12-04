@@ -24,6 +24,9 @@ final class UiKit {
     final Context context;
     final Appearance theme;
     final Typography type;
+    Ledger.Currency currency = Ledger.Currency.PKR;
+
+    String money(long cents) { return currency.money(cents); }
 
     UiKit(Context context, Appearance theme, Typography type) {
         this.context = context;
@@ -79,7 +82,7 @@ final class UiKit {
             if (cents > 0 || allowZero) return cents;
             error(field, "Enter an amount greater than zero");
         } catch (IllegalArgumentException exception) {
-            error(field, "Enter a PKR amount with up to two decimal places");
+            error(field, "Enter an amount with up to two decimal places");
         }
         return null;
     }

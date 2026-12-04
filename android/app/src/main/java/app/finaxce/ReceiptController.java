@@ -21,7 +21,6 @@ import android.widget.TextView;
 import org.json.JSONException;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -62,7 +61,7 @@ final class ReceiptController {
 
     void resume() {
         ReceiptWatch.Config config = ReceiptWatch.config(activity);
-        if (!config.enabled) return;
+        if (!config.enabled || ledger.get().currency != Ledger.Currency.PKR) return;
         configureJobs(false);
         if (!watching) {
             try {
@@ -93,26 +92,53 @@ final class ReceiptController {
         LinearLayout content = ui.column();
         panel = new Panels.Surface(ui, "JazzCash receipts", content, true);
 
+        boolean usesPkr = ledger.get().currency == Ledger.Currency.PKR;
+        Ledger.Account selected = ledger.get().account(config.accountId);
+        if (selected == null) selected = Ledger.Account.CASH;
         String folder = config.folder == null ? "Choose a receipts folder" : config.label;
         TextView heading = ui.text(folder, 18, ui.theme.ink, true);
         heading.setTextIsSelectable(false);
         content.addView(heading);
         String status = config.folder == null
                 ? "Choose the folder where you save JazzCash receipt images. Finaxce reads new images on this phone."
-                : (config.enabled ? "Watching for new images" : "Watching paused") + " · " + config.account.label;
+                : (config.enabled ? "Watching for new images" : "Watching paused") + " · " + selected.label;
         ui.addBelow(content, ui.text(status, 14, ui.theme.muted, false), MATCH, WRAP, 4);
 
+        if (!usesPkr) {
+            ui.addBelow(content, ui.text("JazzCash receipts use PKR. Set the ledger currency to PKR to import them.",
+                    14, ui.theme.muted, false), MATCH, WRAP, 8);
+        }
+        CheckBox previous = new CheckBox(ui.context);
+        previous.setText("Record previous receipts");
+        previous.setTextColor(ui.theme.ink);
+        previous.setMinHeight(ui.dp(48));
+        previous.setChecked(config.includeExisting);
+        previous.setEnabled(usesPkr);
+        previous.setOnCheckedChangeListener((view, checked) -> {
+            try {
+                ReceiptWatch.setIncludeExisting(activity, checked);
+                changeMonitoring();
+            } catch (IOException exception) {
+                message.accept("Could not save receipt history option.");
+                show();
+            }
+        });
+        ui.addBelow(content, previous, MATCH, WRAP, 8);
+        ui.addBelow(content, ui.text("Turn on to scan images already in the folder. Otherwise watching starts when you connect it.",
+                13, ui.theme.muted, false), MATCH, WRAP, 2);
         LinearLayout quick = ui.row();
         Button folderButton = button(ui, config.folder == null ? "Choose folder" : "Change folder", this::pickFolder);
+        folderButton.setEnabled(usesPkr);
         quick.addView(folderButton, ui.weighted(0));
         Button importButton = button(ui, "Import one image", this::pickImage);
+        importButton.setEnabled(usesPkr);
         quick.addView(importButton, ui.weighted(8));
         ui.addBelow(content, quick, MATCH, WRAP, 12);
 
         if (config.folder != null) {
             LinearLayout watcher = ui.row();
             Button scan = button(ui, "Scan now", () -> scan(true));
-            scan.setEnabled(config.enabled && !scanning);
+            scan.setEnabled(usesPkr && config.enabled && !scanning);
             watcher.addView(scan, ui.weighted(0));
             watcher.addView(button(ui, config.enabled ? "Pause watching" : "Resume watching",
                     () -> toggle(!config.enabled)), ui.weighted(8));
@@ -148,7 +174,7 @@ final class ReceiptController {
         }
         for (ReceiptInbox.Item item : pending) {
             String label = item.status == ReceiptInbox.Status.POSTED ? "Add details" : "Review receipt";
-            if (item.cents != null) label += " · " + Ledger.money(item.cents);
+            if (item.cents != null) label += " · " + Ledger.Currency.PKR.money(item.cents);
             if (item.direction != null) {
                 label += item.direction == JazzCashReceipt.Direction.RECEIVED ? " · Income" : " · Expense";
             }
@@ -185,9 +211,11 @@ final class ReceiptController {
         auto.setChecked(config.autoPost);
         auto.setMinHeight(ui.dp(48));
         ui.addBelow(content, auto, MATCH, WRAP, 7);
-        Ledger.Account[] account = {config.account};
-        Button selectAccount = Panels.choiceField(ui, "Ledger account", Arrays.asList(Ledger.Account.values()),
-                config.account, chosen -> account[0] = chosen);
+        Ledger.Account initial = ledger.get().account(config.accountId);
+        if (initial == null || initial.kind != Ledger.AccountKind.CASH) initial = Ledger.Account.CASH;
+        Ledger.Account[] account = {initial};
+        Button selectAccount = Panels.choiceField(ui, "Ledger account", ledger.get().cashAccounts(),
+                initial, chosen -> account[0] = chosen);
         ui.addBelow(content, ui.labeled("Ledger account", selectAccount), MATCH, WRAP, 7);
         if (config.folder != null) {
             ui.addBelow(content, button(ui, "Disconnect folder", this::disconnect), MATCH, WRAP, 8);
@@ -322,7 +350,7 @@ final class ReceiptController {
         }
     }
 
-    private void changeMonitoring() {
+    void changeMonitoring() {
         pause();
         configureJobs(true);
         resume();

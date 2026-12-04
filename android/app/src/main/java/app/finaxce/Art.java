@@ -23,7 +23,7 @@ final class Art {
         private final Appearance appearance;
         private final Typeface typeface;
 
-        Flow(Context context, List<Ledger.FlowPoint> points, Appearance appearance, Typeface typeface) {
+        Flow(Context context, List<Ledger.FlowPoint> points, Appearance appearance, Typeface typeface, Ledger.Currency currency) {
             super(context);
             this.points = points;
             this.appearance = appearance;
@@ -31,8 +31,8 @@ final class Art {
             density = getResources().getDisplayMetrics().density;
             StringBuilder description = new StringBuilder("Cash flow. ");
             for (Ledger.FlowPoint point : points) {
-                description.append(point.label).append(", income ").append(Ledger.money(point.totals.income))
-                        .append(", expenses ").append(Ledger.money(point.totals.expenses)).append(". ");
+                description.append(point.label).append(", income ").append(currency.money(point.totals.income))
+                        .append(", expenses ").append(currency.money(point.totals.expenses)).append(". ");
             }
             setContentDescription(description);
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);

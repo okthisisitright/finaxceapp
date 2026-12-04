@@ -46,9 +46,7 @@ final class DashboardCards {
         FrameLayout card = new FrameLayout(ui.context);
         card.setBackground(ui.block(theme.heroBase, 29));
         card.setClipToOutline(true);
-        View artwork = ThemeGallery.hasArtwork(theme)
-                ? pictures.gallery.plate(ui.context, theme, ThemeGallery.Scene.HERO)
-                : new HeroArt(ui.context, theme, pictures);
+        View artwork = new HeroArt(ui.context, theme, pictures);
         card.addView(artwork, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         LinearLayout layer = ui.column();
@@ -72,7 +70,7 @@ final class DashboardCards {
         long previous = ledger.balance(month.minusMonths(1).atEndOfMonth());
         int largeSize = theme.serifBalance ? 66 : 55;
         TextView amount = balanceValue(largeSize);
-        String formatted = Ledger.money(balance);
+        String formatted = ui.money(balance);
         SpannableString largeValue = new SpannableString(formatted);
         int prefix = formatted.indexOf('\u00a0');
         if (prefix >= 0) largeValue.setSpan(new RelativeSizeSpan(.54f), 0, prefix,
@@ -88,7 +86,8 @@ final class DashboardCards {
                 android.util.TypedValue.COMPLEX_UNIT_SP);
         mask.setText("••••••");
         mask.setContentDescription("Balance hidden");
-        ui.addBelow(layer, privacy.field(amount, mask), MATCH, Math.max(ui.dp(70), Math.round(ui.sp(66) * 1.05f)), 5);
+        ui.addBelow(layer, privacy.field(amount, mask), MATCH,
+                Math.max(ui.dp(70), Math.round(ui.sp(66) * 1.05f)), 5);
 
         LinearLayout context = ui.row();
         if (previous != 0) {
@@ -103,7 +102,7 @@ final class DashboardCards {
             context.addView(comparison);
             ui.addSpaced(context, ui.text("vs. last month", 13, theme.heroMuted, false), WRAP, WRAP, 7);
         } else {
-            context.addView(ui.text(Ledger.CURRENCY_CODE, 13, theme.heroMuted, true));
+            context.addView(ui.text(ui.currency.name(), 13, theme.heroMuted, true));
         }
         ui.addBelow(layer, privacy.field(context, null), MATCH, WRAP, 3);
         layer.addView(new View(ui.context), new LinearLayout.LayoutParams(1, ui.dp(12), 1f));
@@ -171,7 +170,7 @@ final class DashboardCards {
         heading.addView(new Art.Icon(ui.context, icon, color), new LinearLayout.LayoutParams(ui.dp(17), ui.dp(17)));
         ui.addSpaced(heading, ui.text(label, 12, theme.heroMuted, false), WRAP, WRAP, 4);
         metric.addView(heading);
-        TextView amount = metricValue(Ledger.money(cents));
+        TextView amount = metricValue(ui.money(cents));
         TextView mask = metricValue("••••");
         mask.setContentDescription(label + " hidden");
         ui.addBelow(metric, privacy.field(amount, mask), MATCH, Math.max(ui.dp(23), Math.round(ui.sp(17) * 1.22f)), 4);
@@ -276,7 +275,7 @@ final class DashboardCards {
         LinearLayout legend = ui.row();
         legend.addView(ui.legendItem("Income", theme.action));
         ui.addSpaced(legend, ui.legendItem("Expenses", theme.expenseLine()), WRAP, WRAP, 12);
-        TextView currency = ui.text(Ledger.CURRENCY_CODE, 12, theme.muted, true);
+        TextView currency = ui.text(ui.currency.name(), 12, theme.muted, true);
         ui.addSpaced(legend, currency, WRAP, WRAP, 12);
         ui.addBelow(card, legend, MATCH, WRAP, 10);
         ui.addBelow(card, plot, MATCH, ui.dp(151), 9);
@@ -291,7 +290,7 @@ final class DashboardCards {
     }
 
     private View flowView(String range) {
-        return new Art.Flow(ui.context, ledger.flow(month, range, today), theme, ui.type.regular);
+        return new Art.Flow(ui.context, ledger.flow(month, range, today), theme, ui.type.regular, ui.currency);
     }
 
     private FrameLayout.LayoutParams plotLayout() {
@@ -319,7 +318,7 @@ final class DashboardCards {
     View spending() {
         LinearLayout box = ui.card();
         box.addView(ui.sectionHeader("Spending breakdown"));
-        List<Ledger.Category> categories = Ledger.categories(false);
+        List<Ledger.Category> categories = ledger.categories(false);
         categories.sort(Comparator.comparingLong((Ledger.Category category) -> ledger.spent(month, category)).reversed());
         categories.removeIf(category -> ledger.spent(month, category) == 0);
         if (categories.isEmpty()) {
@@ -342,7 +341,7 @@ final class DashboardCards {
         LinearLayout center = ui.column();
         center.setGravity(Gravity.CENTER);
         center.addView(ui.text("Total spent", 12, theme.muted, false), new LinearLayout.LayoutParams(WRAP, WRAP));
-        TextView amount = ui.text(Ledger.money(total), 20, theme.ink, true);
+        TextView amount = ui.text(ui.money(total), 20, theme.ink, true);
         amount.setLetterSpacing(-.04f);
         ui.addBelow(center, amount, WRAP, WRAP, 3);
         ring.addView(center, new FrameLayout.LayoutParams(MATCH, MATCH));
@@ -355,7 +354,7 @@ final class DashboardCards {
         for (int index = 0; index < categories.size(); index++) {
             LinearLayout key = ui.row();
             key.addView(ui.legendItem(categories.get(index).label, colors[index]), new LinearLayout.LayoutParams(0, WRAP, 1f));
-            key.addView(ui.text(Ledger.money(values[index]), 14, theme.ink, true));
+            key.addView(ui.text(ui.money(values[index]), 14, theme.ink, true));
             ui.addBelow(box, key, MATCH, WRAP, 10);
         }
         return box;

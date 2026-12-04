@@ -25,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.recyclerview.widget.ConcatAdapter;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -60,7 +61,7 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private final LocalDate today = LocalDate.now();
+    private LocalDate today = LocalDate.now();
     private Ledger ledger;
     private LedgerStore store;
     private ReceiptController receipts;
@@ -109,7 +110,7 @@ public final class MainActivity extends Activity {
                 ledgerRevision = store.preferences.getString(LedgerStore.KEY, null);
             }
         } catch (JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
-            ledger = Ledger.sample(today);
+            ledger = Ledger.empty();
             storageReadable = false;
             toast("Finaxce could not read saved data.");
         }
@@ -121,7 +122,7 @@ public final class MainActivity extends Activity {
             search = savedState.getString("search", "");
             transactionType = savedState.getInt("transactionType");
             String account = savedState.getString("transactionAccount");
-            transactionAccount = account == null ? null : Ledger.Account.valueOf(account);
+            transactionAccount = account == null ? null : ledger.account(account);
             showBalance = savedState.getBoolean("showBalance", false);
         }
 
@@ -171,6 +172,12 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        LocalDate current = LocalDate.now();
+        if (!current.equals(today)) {
+            if (month.equals(YearMonth.from(today))) month = YearMonth.from(current);
+            today = current;
+            render();
+        }
         receipts.resume();
     }
 
@@ -186,6 +193,20 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == LedgerBackup.IMPORT || request == LedgerBackup.EXPORT) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                LedgerBackup.run(this, request, data.getData(), message -> {
+                    if (!isDestroyed()) {
+                        if (request == LedgerBackup.IMPORT) {
+                            refreshLedger();
+                            receipts.changeMonitoring();
+                        }
+                        toast(message);
+                    }
+                });
+            }
+            return;
+        }
         receipts.result(request, result, data);
     }
 
@@ -232,7 +253,7 @@ public final class MainActivity extends Activity {
         state.putString("range", range);
         state.putString("search", search);
         state.putInt("transactionType", transactionType);
-        if (transactionAccount != null) state.putString("transactionAccount", transactionAccount.name());
+        if (transactionAccount != null) state.putString("transactionAccount", transactionAccount.id);
         state.putBoolean("showBalance", showBalance);
         viewports.put(page, viewport());
         for (Page tab : Page.values()) {
@@ -267,6 +288,7 @@ public final class MainActivity extends Activity {
 
     private void render(Viewport saved, int direction) {
         backdrop.apply(appearance);
+        ui.currency = ledger.currency;
         updateSystemBars();
         pageHost.removeAllViews();
         pageScroll = null;
@@ -287,7 +309,7 @@ public final class MainActivity extends Activity {
 
         LinearLayout destination = ui.column();
         pageHost.addView(destination, new FrameLayout.LayoutParams(MATCH, MATCH));
-        if (page != Page.OVERVIEW) destination.addView(center(buildHeader()), new LinearLayout.LayoutParams(MATCH, WRAP));
+        if (page == Page.TRANSACTIONS || page == Page.BUDGETS) destination.addView(center(buildHeader()), new LinearLayout.LayoutParams(MATCH, WRAP));
         if (page == Page.TRANSACTIONS) {
             RecyclerView list = buildTransactions();
             activityList = list;
@@ -308,7 +330,10 @@ public final class MainActivity extends Activity {
             switch (page) {
                 case OVERVIEW: buildOverview(screen); break;
                 case BUDGETS: buildBudgets(screen); break;
-                case ACCOUNTS: buildAccounts(screen); break;
+                case ACCOUNTS:
+                    screen.addView(buildHeader(), new LinearLayout.LayoutParams(MATCH, WRAP));
+                    buildAccounts(screen);
+                    break;
                 default: break;
             }
             scroll.addView(center(screen), new ScrollView.LayoutParams(MATCH, WRAP));
@@ -360,7 +385,8 @@ public final class MainActivity extends Activity {
 
     private LinearLayout buildHeader() {
         LinearLayout header = ui.column();
-        header.setPadding(ui.dp(18), ui.dp(9), ui.dp(18), ui.dp(11));
+        int horizontal = ui.dp(page == Page.ACCOUNTS ? 4 : 18);
+        header.setPadding(horizontal, ui.dp(9), horizontal, ui.dp(11));
 
         header.addView(brandRow(false), new LinearLayout.LayoutParams(MATCH, WRAP));
 
@@ -371,39 +397,14 @@ public final class MainActivity extends Activity {
         TextView date = ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)),
                 14, appearance.muted, false);
         date.setLetterSpacing(.015f);
-        if (ThemeGallery.hasArtwork(appearance)) {
-            ThemeGallery.Scene scene = page == Page.TRANSACTIONS ? ThemeGallery.Scene.ACTIVITY
-                    : page == Page.BUDGETS ? ThemeGallery.Scene.BUDGETS : ThemeGallery.Scene.ACCOUNTS;
-            boolean left = appearance == Appearance.MYSTERY && page == Page.ACCOUNTS;
-            header.setClipChildren(false);
-            header.setClipToPadding(false);
-            FrameLayout masthead = new FrameLayout(ui.context);
-            masthead.setClipChildren(false);
-            masthead.setMinimumHeight(ui.dp(101));
-            View art = pictures.gallery.plate(ui.context, appearance, scene);
-            FrameLayout.LayoutParams artSpace = new FrameLayout.LayoutParams(ui.dp(174), ui.dp(101),
-                    (left ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM);
-            if (left) artSpace.leftMargin = -ui.dp(18);
-            else artSpace.rightMargin = -ui.dp(18);
-            masthead.addView(art, artSpace);
-
-            LinearLayout labels = ui.column();
-            labels.setPadding(left ? ui.dp(117) : 0, ui.dp(11), 0, ui.dp(9));
-            labels.addView(title, new LinearLayout.LayoutParams(MATCH, WRAP));
-            ui.addBelow(labels, date, MATCH, WRAP, 5);
-            masthead.addView(labels, new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
-            ui.addBelow(header, masthead, MATCH, WRAP, 3);
-        } else {
-            ui.addBelow(header, title, MATCH, WRAP, 15);
-            ui.addBelow(header, date, MATCH, WRAP, 5);
-        }
+        ui.addBelow(header, title, MATCH, WRAP, 15);
+        ui.addBelow(header, date, MATCH, WRAP, 5);
         return header;
     }
 
     private LinearLayout brandRow(boolean hero) {
         LinearLayout brandRow = ui.row();
         int ink = hero ? appearance.heroInk : appearance.ink;
-        int control = hero ? Appearance.alpha(appearance.heroBase, 224) : appearance.surface;
         View badge = LaunchScene.mark(ui);
         brandRow.addView(badge, new LinearLayout.LayoutParams(ui.dp(35), ui.dp(35)));
         TextView brand = ui.text("finaxce.", 23, ink, true);
@@ -416,75 +417,60 @@ public final class MainActivity extends Activity {
                 Math.max(ui.dp(34), Math.round(ui.sp(23) * 1.16f)), 1f);
         brandSpace.setMarginStart(ui.dp(8));
         brandRow.addView(brand, brandSpace);
-        if (ledger.demo && storageReadable) {
-            int demoText = hero ? appearance.heroInk : appearance.muted;
-            int demoFill = hero ? control : Color.TRANSPARENT;
-            if (getResources().getConfiguration().fontScale > 1.4f) {
-                FrameLayout demo = ui.tile("info", demoText, demoFill, 48, 16);
-                demo.setBackground(ui.touch(demoFill, 16));
-                demo.setContentDescription("Demo data");
-                demo.setFocusable(true);
-                demo.setOnClickListener(view -> confirmRemoveDemo());
-                brandRow.addView(demo, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
-            } else {
-                Button demo = ui.button("Demo data", demoText, demoFill, 48);
-                demo.setOnClickListener(view -> confirmRemoveDemo());
-                brandRow.addView(demo, new LinearLayout.LayoutParams(WRAP, WRAP));
-            }
-        }
-
-        FrameLayout palette = ui.tile("palette", ink, control, 48, 16);
-        palette.setContentDescription("Change theme. Current theme " + appearance.label);
-        palette.setBackground(ui.touch(control, 16));
-        palette.setFocusable(true);
-        palette.setOnClickListener(view -> {
-            hideKeyboard();
-            ThemePicker.show(ui, pictures, this::selectTheme);
-        });
-        Motion.press(palette);
-        ui.addSpaced(brandRow, palette, ui.dp(48), ui.dp(48), 4);
         return brandRow;
 
     }
 
-    private void selectTheme(Appearance selected, int[] previewOrigin) {
-        if (selected == appearance) return;
-        if (!appearanceSettings.edit().putString("theme", selected.name()).commit()) {
-            toast("Could not save the theme.");
+    private void selectTheme(Appearance selected, int[] origin, Panels.Surface settings, Panels.Surface picker) {
+        if (themeOverlay != null) return;
+        if (selected == appearance) {
+            picker.dismiss();
             return;
         }
+        if (!appearanceSettings.edit().putString("theme", selected.name()).commit()) {
+            android.widget.Toast.makeText(this, "Could not save the theme.", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ThemeScenes.Reveal reveal = null;
+        if (ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0) {
+            Bitmap outgoing = ThemeScenes.capture(shell, settings.getWindow(), picker.getWindow());
+            int[] location = new int[2];
+            shell.getLocationOnScreen(location);
+            origin[0] -= location[0];
+            origin[1] -= location[1];
+            reveal = new ThemeScenes.Reveal(this, outgoing, selected, origin);
+            themeOverlay = reveal;
+            shell.addView(reveal, new FrameLayout.LayoutParams(MATCH, MATCH));
+        }
+
         if (notice != null) {
             shell.removeView(notice);
             notice = null;
         }
-
-        Bitmap snapshot = ValueAnimator.areAnimatorsEnabled() && shell.getWidth() > 0 && shell.getHeight() > 0
-                ? ThemeScenes.capture(shell) : null;
-        if (themeOverlay != null) themeOverlay.stop();
-        ThemeScenes.Reveal reveal = null;
-        if (snapshot != null) {
-            int[] layerOrigin = new int[2];
-            shell.getLocationOnScreen(layerOrigin);
-            previewOrigin[0] -= layerOrigin[0];
-            previewOrigin[1] -= layerOrigin[1];
-            reveal = new ThemeScenes.Reveal(this, snapshot, selected, previewOrigin);
-            shell.addView(reveal, new FrameLayout.LayoutParams(MATCH, MATCH));
-        }
-
-        Viewport old = viewport();
+        viewports.remove(Page.OVERVIEW);
+        page = Page.OVERVIEW;
         appearance = selected;
         ui = new UiKit(appearance.widgetContext(this), appearance, typography);
         dock = null;
-        render(old, 0);
+        render(null, 0);
         FinaxceWidgets.refresh(this, ledger);
-        if (reveal != null) {
-            ThemeScenes.Reveal active = reveal;
-            themeOverlay = active;
+
+        if (reveal == null) {
+            picker.dismissNow();
+            settings.dismissNow();
+            return;
+        }
+        ThemeScenes.Reveal active = reveal;
+        OneShotPreDrawListener.add(active, () -> active.postOnAnimation(() -> {
+            if (isDestroyed()) return;
+            picker.dismissNow();
+            settings.dismissNow();
             active.start(() -> {
                 shell.removeView(active);
-                if (themeOverlay == active) themeOverlay = null;
+                themeOverlay = null;
             });
-        }
+        }));
     }
 
     private void navigate(Page destination) {
@@ -512,10 +498,6 @@ public final class MainActivity extends Activity {
         DashboardCards cards = new DashboardCards(ui, pictures, ledger, month, today, showBalance);
         ui.addBelow(screen, cards.balance(brandRow(true), heroHeight(), visible -> showBalance = visible), MATCH, WRAP, 0);
         ui.addBelow(screen, cards.cashFlow(range, selected -> range = selected), MATCH, WRAP, 15);
-        if (ThemeGallery.hasArtwork(appearance)) {
-            ui.addBelow(screen, editorial(ThemeGallery.Scene.FEATURE), MATCH, ui.dp(152), 15);
-        }
-
         LinearLayout recent = ui.card();
         LinearLayout heading = ui.sectionHeader("Recent transactions");
         Button seeAll = ui.button("View all", appearance.action, appearance.surface, 48);
@@ -532,29 +514,10 @@ public final class MainActivity extends Activity {
         }
         ui.addBelow(screen, recent, MATCH, WRAP, 15);
         ui.addBelow(screen, cards.spending(), MATCH, WRAP, 15);
-        if (ThemeGallery.hasArtwork(appearance)) {
-            ui.addBelow(screen, editorial(ThemeGallery.Scene.CLOSING), MATCH, ui.dp(128), 15);
-        }
-    }
-
-    private FrameLayout editorial(ThemeGallery.Scene scene) {
-        FrameLayout image = new FrameLayout(ui.context);
-        image.setBackground(ui.block(appearance.heroBase, 24));
-        image.setClipToOutline(true);
-        image.addView(pictures.gallery.plate(ui.context, appearance, scene),
-                new FrameLayout.LayoutParams(MATCH, MATCH));
-        if (appearance == Appearance.GRID_LEGENDS) {
-            String subject = scene == ThemeGallery.Scene.FEATURE ? "Ferrari 499P · No. 51" : "Marc Márquez · Brno";
-            TextView caption = ui.text(subject, 14, appearance.heroInk, true);
-            caption.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
-            caption.setBackground(ui.block(0xe51b1617, 18));
-            FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(WRAP, WRAP,
-                    Gravity.START | Gravity.BOTTOM);
-            position.setMarginStart(ui.dp(12));
-            position.bottomMargin = ui.dp(12);
-            image.addView(caption, position);
-        }
-        return image;
+        Button settings = ui.button("Settings", appearance.action, appearance.surface, 48);
+        settings.setBackground(ui.touch(appearance.surface, 42));
+        settings.setOnClickListener(view -> showSettings());
+        ui.addBelow(screen, settings, MATCH, WRAP, 17);
     }
 
     private void addMonthPicker(LinearLayout screen) {
@@ -599,18 +562,18 @@ public final class MainActivity extends Activity {
             count.setText(size == 0 ? "No matching transactions." : size + (size == 1 ? " transaction" : " transactions"));
             transactions.submitList(entries);
         };
-        List<String> types = Arrays.asList("All types", "Expenses", "Income");
-        List<String> accounts = new ArrayList<>();
-        accounts.add("All accounts");
-        for (Ledger.Account account : Ledger.Account.values()) accounts.add(account.label);
+        List<String> types = Arrays.asList("All types", "Expenses", "Income", "Transfers");
+        Ledger.Account allAccounts = Ledger.Account.custom("", "All accounts", Ledger.AccountKind.CASH);
+        List<Ledger.Account> accounts = new ArrayList<>();
+        accounts.add(allAccounts);
+        accounts.addAll(ledger.accounts);
         Button type = Panels.choiceField(ui, "Transaction type", types, types.get(transactionType), value -> {
             transactionType = types.indexOf(value);
             update.run();
         });
         Button account = Panels.choiceField(ui, "Account", accounts, transactionAccount == null
-                ? accounts.get(0) : transactionAccount.label, value -> {
-            int index = accounts.indexOf(value);
-            transactionAccount = index == 0 ? null : Ledger.Account.values()[index - 1];
+                ? allAccounts : ledger.account(transactionAccount.id), value -> {
+            transactionAccount = value == allAccounts ? null : value;
             update.run();
         });
         LinearLayout filters = ui.row();
@@ -636,12 +599,14 @@ public final class MainActivity extends Activity {
     private List<Ledger.Entry> matchingTransactions() {
         String query = search.trim().toLowerCase(Locale.ROOT);
         List<Ledger.Entry> entries = ledger.sorted();
-        entries.removeIf(entry -> (transactionType == 1 && entry.category.income)
-                || (transactionType == 2 && !entry.category.income)
-                || (transactionAccount != null && entry.account != transactionAccount)
+        entries.removeIf(entry -> (transactionType == 1 && (entry.isTransfer() || entry.category.income))
+                || (transactionType == 2 && (entry.isTransfer() || !entry.category.income))
+                || (transactionType == 3 && !entry.isTransfer())
+                || (transactionAccount != null && !entry.inAccount(transactionAccount))
                 || (!entry.description.toLowerCase(Locale.ROOT).contains(query)
-                    && !entry.category.label.toLowerCase(Locale.ROOT).contains(query)
-                    && !entry.account.label.toLowerCase(Locale.ROOT).contains(query)));
+                    && !(entry.isTransfer() ? "transfer" : entry.category.label.toLowerCase(Locale.ROOT)).contains(query)
+                    && !entry.account.label.toLowerCase(Locale.ROOT).contains(query)
+                    && (entry.destination == null || !entry.destination.label.toLowerCase(Locale.ROOT).contains(query))));
         return entries;
     }
 
@@ -655,17 +620,20 @@ public final class MainActivity extends Activity {
 
     private void buildBudgets(LinearLayout screen) {
         addMonthPicker(screen);
-        List<Ledger.Category> categories = Ledger.categories(false);
+        List<Ledger.Category> categories = ledger.categories(false);
+        categories.removeIf(category -> ledger.limit(month, category) <= 0);
+        categories.sort(Comparator.comparingDouble((Ledger.Category category) ->
+                (double) ledger.spent(month, category) / ledger.limit(month, category)).reversed());
         Ledger.Budget budget = ledger.monthlyBudget(month);
         long limitTotal = budget.limit;
         long spentTotal = budget.spent;
         long available = limitTotal - spentTotal;
 
         LinearLayout summary = ui.card();
-        String status = limitTotal == 0 ? "Unbudgeted spending" : available >= 0 ? "Remaining" : "Over budget";
+        String status = limitTotal == 0 ? "No budgets yet" : available >= 0 ? "Remaining" : "Over budget";
         summary.addView(ui.sectionHeader(status));
         int totalColor = limitTotal > 0 && available < 0 ? appearance.danger : appearance.ink;
-        TextView total = ui.text(Ledger.money(Math.abs(available)), 42, totalColor, false);
+        TextView total = ui.text(ui.money(Math.abs(available)), 42, totalColor, false);
         total.setTypeface(typography.bold);
         total.setLetterSpacing(-.067f);
         total.setMaxLines(1);
@@ -676,6 +644,10 @@ public final class MainActivity extends Activity {
         figures.addView(figure("Spent", spentTotal, appearance.ink), ui.weighted(0));
         figures.addView(figure("Budgeted", limitTotal, appearance.ink), ui.weighted(8));
         ui.addBelow(summary, figures, MATCH, WRAP, 13);
+        if (limitTotal == 0) {
+            ui.addBelow(summary, ui.text("Create a monthly limit to track spending in a category.",
+                    14, appearance.muted, false), MATCH, WRAP, 10);
+        }
         ui.addBelow(screen, summary, MATCH, WRAP, 14);
 
         for (Ledger.Category category : categories) {
@@ -692,30 +664,33 @@ public final class MainActivity extends Activity {
             titleSpace.setMarginStart(ui.dp(9));
             heading.addView(title, titleSpace);
 
-            Button edit = ui.button(limit == 0 ? "Set limit" : "Edit", appearance.action, appearance.raised, 48);
+            Button edit = ui.button("Edit", appearance.action, appearance.raised, 48);
             edit.setContentDescription("Edit " + category.label + " budget");
             edit.setOnClickListener(view -> editBudget(category));
             heading.addView(edit);
             panel.addView(heading);
 
-            TextView spentValue = ui.text(Ledger.money(spent), 29, appearance.ink, true);
+            TextView spentValue = ui.text(ui.money(spent), 29, appearance.ink, true);
             spentValue.setLetterSpacing(-.05f);
             ui.addBelow(panel, spentValue, MATCH, WRAP, 10);
-            String limitLabel = limit == 0 ? "Spent" : "Spent · " + Ledger.money(limit) + " budget";
+            long percentUsed = Math.round(100d * spent / limit);
+            String limitLabel = "of " + ui.money(limit) + " budget · " + percentUsed + "% used";
             ui.addBelow(panel, ui.text(limitLabel, 13, appearance.muted, false), MATCH, WRAP, 4);
             ui.addBelow(panel, new BudgetMeter(ui, category.label, spent, limit), MATCH, ui.dp(40), 12);
-            String detail = limit == 0 ? "No limit set"
-                    : Ledger.money(Math.abs(remaining)) + (remaining >= 0 ? " left" : " over budget");
-            ui.addBelow(panel, ui.text(detail, 13, limit > 0 && remaining < 0 ? appearance.danger : appearance.muted, true),
+            String detail = ui.money(Math.abs(remaining)) + (remaining >= 0 ? " left" : " over budget");
+            ui.addBelow(panel, ui.text(detail, 13, remaining < 0 ? appearance.danger : appearance.muted, true),
                     MATCH, WRAP, 8);
             ui.addBelow(screen, panel, MATCH, WRAP, 11);
         }
+        Button add = ui.button("New budget", appearance.onAccent, appearance.accent, 48);
+        add.setOnClickListener(view -> newBudget());
+        ui.addBelow(screen, add, MATCH, WRAP, 14);
     }
 
     private View figure(String label, long cents, int color) {
         LinearLayout layout = ui.column();
         layout.addView(ui.text(label, 12, appearance.muted, false));
-        TextView amount = ui.text(Ledger.money(cents), 18, color, true);
+        TextView amount = ui.text(ui.money(cents), 18, color, true);
         amount.setMaxLines(1);
         amount.setAutoSizeTextTypeUniformWithConfiguration(10, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         ui.addBelow(layout, amount, MATCH, ui.dp(27), 3);
@@ -725,16 +700,15 @@ public final class MainActivity extends Activity {
     private void buildAccounts(LinearLayout screen) {
         LinearLayout total = ui.card();
         total.setBackground(ui.block(appearance.raised, 25));
-        total.addView(ui.sectionHeader("Combined balance"));
-        TextView balance = ui.text(Ledger.money(ledger.balance(today)), 38, appearance.ink, true);
+        total.addView(ui.sectionHeader("Net balance"));
+        TextView balance = ui.text(ui.money(ledger.balance(today)), 38, appearance.ink, true);
         balance.setLetterSpacing(-.064f);
         ui.addBelow(total, balance, MATCH, WRAP, 6);
-        Button receiptButton = ui.button("JazzCash receipts", appearance.action, appearance.surface, 48);
-        receiptButton.setOnClickListener(view -> receipts.show());
-        ui.addBelow(total, receiptButton, WRAP, WRAP, 11);
+        ui.addBelow(total, ui.text("Includes bank, cash, receivables and payables.", 13, appearance.muted, false),
+                MATCH, WRAP, 6);
         screen.addView(total, new LinearLayout.LayoutParams(MATCH, WRAP));
 
-        for (Ledger.Account account : Ledger.Account.values()) {
+        for (Ledger.Account account : ledger.accounts) {
             LinearLayout panel = ui.card();
             LinearLayout header = ui.row();
             header.addView(ui.tile(account.icon, appearance.categoryInk(account.color), ui.mutedTile(account.color), 38, 11),
@@ -744,12 +718,170 @@ public final class MainActivity extends Activity {
             ui.addSpaced(header, title, WRAP, WRAP, 10);
             panel.addView(header);
 
-            ui.addBelow(panel, ui.text(Ledger.money(ledger.balance(account, today)), 26, appearance.ink, true), MATCH, WRAP, 10);
+            ui.addBelow(panel, ui.text(ui.money(ledger.balance(account, today)), 26, appearance.ink, true), MATCH, WRAP, 10);
             Button transactions = ui.button("View transactions", appearance.action, appearance.raised, 44);
             transactions.setOnClickListener(view -> showTransactions(account));
-            ui.addBelow(panel, transactions, WRAP, ui.dp(44), 12);
+            ui.addBelow(panel, transactions, MATCH, WRAP, 10);
+            if (account.kind != Ledger.AccountKind.CASH) {
+                boolean receivable = account.kind == Ledger.AccountKind.RECEIVABLE;
+                Button record = ui.button(receivable ? "Record receivable" : "Record payable",
+                        appearance.action, appearance.raised, 48);
+                record.setOnClickListener(view -> editTransaction(null, receivable, account));
+                ui.addBelow(panel, record, MATCH, WRAP, 6);
+                Button settle = ui.button(receivable ? "Collect payment" : "Pay balance",
+                        appearance.action, appearance.raised, 48);
+                settle.setOnClickListener(view -> transfer(null, receivable ? account : null, receivable ? null : account));
+                ui.addBelow(panel, settle, MATCH, WRAP, 6);
+            }
             ui.addBelow(screen, panel, MATCH, WRAP, 12);
         }
+        Button transfer = ui.button("Transfer between accounts", appearance.action, appearance.surface, 48);
+        transfer.setOnClickListener(view -> transfer(null, null, null));
+        ui.addBelow(screen, transfer, MATCH, WRAP, 10);
+        Button add = ui.button("Add account", appearance.onAccent, appearance.accent, 48);
+        add.setOnClickListener(view -> addAccount());
+        ui.addBelow(screen, add, MATCH, WRAP, 8);
+    }
+
+    private void showSettings() {
+        hideKeyboard();
+        LinearLayout content = ui.column();
+        Panels.Surface sheet = new Panels.Surface(ui, "Settings", content, true);
+
+        content.addView(ui.sectionHeader("Appearance"));
+        Button theme = ui.button("Theme · " + appearance.label, appearance.ink, appearance.raised, 48);
+        theme.setOnClickListener(view -> ThemePicker.show(ui, pictures,
+                (selected, origin, picker) -> selectTheme(selected, origin, sheet, picker)));
+        ui.addBelow(content, theme, MATCH, WRAP, 8);
+
+        ui.addBelow(content, ui.sectionHeader("Ledger"), MATCH, WRAP, 16);
+        Button currency = Panels.choiceField(ui, "Currency", Arrays.asList(Ledger.Currency.values()), ledger.currency, selected -> {
+            if (selected != ledger.currency && save(current -> current.withCurrency(selected))) {
+                receipts.changeMonitoring();
+                render();
+            }
+            sheet.dismissNow();
+            showSettings();
+        });
+        currency.setEnabled(!ledger.hasAmounts() && storageReadable);
+        ui.addBelow(content, ui.labeled("Currency", currency), MATCH, WRAP, 7);
+        String currencyHelp = ledger.hasAmounts() ? "Currency is locked because this ledger has saved amounts."
+                : "Choose the currency you’ll record amounts in.";
+        ui.addBelow(content, ui.text(currencyHelp, 13, appearance.muted, false), MATCH, WRAP, 5);
+
+        ui.addBelow(content, ui.sectionHeader("Receipts"), MATCH, WRAP, 16);
+        Button receiptSettings = ui.button("JazzCash receipts", appearance.ink, appearance.raised, 48);
+        receiptSettings.setOnClickListener(view -> receipts.show());
+        ui.addBelow(content, receiptSettings, MATCH, WRAP, 7);
+
+        ui.addBelow(content, ui.sectionHeader("Local backup"), MATCH, WRAP, 16);
+        ui.addBelow(content, ui.text("Save a file you can restore into an empty Finaxce ledger.",
+                13, appearance.muted, false), MATCH, WRAP, 5);
+        Button export = ui.button("Export backup", appearance.action, appearance.raised, 48);
+        export.setEnabled(storageReadable);
+        export.setOnClickListener(view -> {
+            sheet.dismissNow();
+            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json").putExtra(Intent.EXTRA_TITLE, "Finaxce-backup-" + LocalDate.now() + ".json");
+            startActivityForResult(intent, LedgerBackup.EXPORT);
+        });
+        ui.addBelow(content, export, MATCH, WRAP, 7);
+        Button restore = ui.button("Restore backup", appearance.action, appearance.raised, 48);
+        restore.setEnabled(storageReadable && ledger.entries.isEmpty() && ledger.limits.isEmpty()
+                && ledger.accounts.size() == Ledger.Account.DEFAULTS.size()
+                && ledger.categories.size() == Ledger.Category.DEFAULTS.size());
+        restore.setOnClickListener(view -> {
+            sheet.dismissNow();
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/json");
+            startActivityForResult(intent, LedgerBackup.IMPORT);
+        });
+        ui.addBelow(content, restore, MATCH, WRAP, 6);
+        sheet.show();
+    }
+
+    private void addAccount() {
+        LinearLayout form = ui.column();
+        EditText name = ui.input("e.g. JazzCash", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setSingleLine(true);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
+        form.addView(ui.labeled("Account name", name));
+        Ledger.AccountKind[] kind = {Ledger.AccountKind.CASH};
+        Button type = Panels.choiceField(ui, "Account type", Arrays.asList(Ledger.AccountKind.values()), kind[0],
+                selected -> kind[0] = selected);
+        ui.addBelow(form, ui.labeled("Account type", type), MATCH, WRAP, 11);
+        Panels.Surface sheet = new Panels.Surface(ui, "Add account", form, true);
+        sheet.action("Cancel", false, false, sheet::dismiss);
+        sheet.action("Create", true, false, () -> {
+            String label = name.getText().toString().trim();
+            if (label.isEmpty()) {
+                ui.error(name, "Enter an account name");
+                return;
+            }
+            if (save(current -> current.withAccount(label, kind[0]))) {
+                sheet.dismiss();
+                render();
+            }
+        });
+        sheet.show();
+    }
+
+    private void newBudget() {
+        YearMonth selected = month;
+        LinearLayout form = ui.column();
+        form.addView(ui.text(selected.format(Ledger.MONTH), 14, appearance.muted, false));
+        List<Ledger.Category> options = ledger.categories(false);
+        options.removeIf(category -> ledger.limit(selected, category) > 0);
+        Ledger.Category custom = Ledger.Category.custom("", "New category…");
+        options.add(custom);
+        Ledger.Category[] choice = {options.get(0)};
+        EditText name = ui.input("e.g. Health", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setSingleLine(true);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
+        LinearLayout categoryName = ui.labeled("Category name", name);
+        categoryName.setVisibility(choice[0] == custom ? View.VISIBLE : View.GONE);
+        Button category = Panels.choiceField(ui, "Budget category", options, choice[0], value -> {
+            choice[0] = value;
+            categoryName.setVisibility(choice[0] == custom ? View.VISIBLE : View.GONE);
+        });
+        ui.addBelow(form, ui.labeled("Category", category), MATCH, WRAP, 9);
+        ui.addBelow(form, categoryName, MATCH, WRAP, 9);
+        EditText amount = ui.input("0.00", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        ui.addBelow(form, ui.labeled("Monthly limit (" + ui.currency.name() + ")", amount), MATCH, WRAP, 11);
+        Panels.Surface sheet = new Panels.Surface(ui, "New budget", form, true);
+        sheet.action("Cancel", false, false, sheet::dismiss);
+        sheet.action("Create", true, false, () -> {
+            Long cents = ui.readAmount(amount, false);
+            if (cents == null) return;
+            String categoryLabel = choice[0] == custom ? name.getText().toString().trim() : choice[0].label;
+            if (categoryLabel.isEmpty()) {
+                ui.error(name, "Enter a category name");
+                return;
+            }
+            if (save(current -> {
+                if (choice[0] == custom) return current.withBudgetCategory(selected, categoryLabel, cents);
+                for (Ledger.Category option : current.categories(false)) {
+                    if (option.id.equals(choice[0].id) && current.limit(selected, option) == 0) {
+                        return current.withLimit(selected, option, cents);
+                    }
+                }
+                throw new Ledger.Invalid("This category already has a budget for the month.");
+            })) {
+                sheet.dismiss();
+                render();
+            }
+        });
+        sheet.show();
+    }
+
+    private void transfer(Ledger.Entry previous, Ledger.Account from, Ledger.Account to) {
+        if (transactionEditor != null && transactionEditor.isShowing()) return;
+        trackEditor(TransferEditor.show(ui, ledger, previous, from, to, entry -> {
+            if (!save(current -> current.withEntry(entry))) return false;
+            render();
+            toast(previous == null ? "Transfer recorded" : "Transfer updated");
+            return true;
+        }, this::confirmDelete));
     }
 
     private void editTransaction(Ledger.Entry previous) {
@@ -757,6 +889,14 @@ public final class MainActivity extends Activity {
     }
 
     private void editTransaction(Ledger.Entry previous, boolean startWithIncome) {
+        editTransaction(previous, startWithIncome, null);
+    }
+
+    private void editTransaction(Ledger.Entry previous, boolean startWithIncome, Ledger.Account preset) {
+        if (previous != null && previous.isTransfer()) {
+            transfer(previous, previous.account, previous.destination);
+            return;
+        }
         if (transactionEditor != null && transactionEditor.isShowing()) return;
         if (previous != null && previous.id.startsWith(ReceiptInbox.ENTRY_PREFIX)) {
             String key = previous.id.substring(ReceiptInbox.ENTRY_PREFIX.length());
@@ -766,7 +906,7 @@ public final class MainActivity extends Activity {
                 return;
             }
         }
-        trackEditor(TransactionEditor.show(ui, previous, LocalDate.now(), startWithIncome, entry -> {
+        trackEditor(TransactionEditor.show(ui, ledger, previous, LocalDate.now(), startWithIncome, preset, entry -> {
             if (!save(current -> current.withEntry(entry))) return false;
             render();
             toast(previous == null ? "Transaction added" : "Transaction updated");
@@ -783,6 +923,10 @@ public final class MainActivity extends Activity {
     }
 
     private void openReceipt(String key) {
+        if (ledger.currency != Ledger.Currency.PKR) {
+            toast("Set the ledger currency to PKR to open JazzCash receipts.");
+            return;
+        }
         if (isDestroyed() || isFinishing() || key == null) return;
         if (transactionEditor != null && transactionEditor.isShowing()) {
             queuedReceipt = key;
@@ -798,7 +942,7 @@ public final class MainActivity extends Activity {
         receipts.closePanel();
         ReceiptAlerts.clear(this, key);
         Ledger.Entry entry = item.entryIn(ledger);
-        trackEditor(TransactionEditor.receipt(ui, item, entry, changed -> finishReceipt(key, changed, false),
+        trackEditor(TransactionEditor.receipt(ui, ledger, item, entry, changed -> finishReceipt(key, changed, false),
                 (previous, close) -> discardReceipt(key, close, true),
                 close -> discardReceipt(key, close, false)));
     }
@@ -868,8 +1012,17 @@ public final class MainActivity extends Activity {
         EditText amount = ui.input("0.00", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         long limit = ledger.limit(selected, category);
         if (limit != 0) amount.setText(BigDecimal.valueOf(limit, 2).toPlainString());
-        ui.addBelow(layout, ui.labeled("Monthly limit (PKR)", amount), MATCH, WRAP, 12);
+        ui.addBelow(layout, ui.labeled("Monthly limit (" + ui.currency.name() + ")", amount), MATCH, WRAP, 12);
+        ui.addBelow(layout, ui.text("Set the limit to zero to remove it for this month.",
+                13, appearance.muted, false), MATCH, WRAP, 6);
         Panels.Surface dialog = new Panels.Surface(ui, category.label + " budget", layout, true);
+        dialog.action("Remove", false, true, () -> {
+            if (save(current -> current.withLimit(selected, category, 0))) {
+                dialog.dismiss();
+                render();
+                toast("Budget removed for " + selected.format(Ledger.MONTH));
+            }
+        });
         dialog.action("Cancel", false, false, dialog::dismiss);
         dialog.action("Save", true, false, () -> {
             Long cents = ui.readAmount(amount, true);
@@ -880,17 +1033,6 @@ public final class MainActivity extends Activity {
             }
         });
         dialog.show();
-    }
-
-    private void confirmRemoveDemo() {
-        Panels.confirm(ui, "Remove demo data?",
-                "Sample balances and transactions will be removed. Transactions and budget limits you added will stay.",
-                "Remove demo data", () -> {
-                    if (!save(Ledger::withoutDemo)) return false;
-                    render();
-                    toast("Demo data removed");
-                    return true;
-                });
     }
 
     private boolean save(UnaryOperator<Ledger> change) {
@@ -904,6 +1046,9 @@ public final class MainActivity extends Activity {
                 ledger = store.update(LocalDate.now(), change);
                 ledgerRevision = store.preferences.getString(LedgerStore.KEY, null);
             }
+        } catch (Ledger.Invalid exception) {
+            toast(exception.getMessage());
+            return false;
         } catch (IOException | JSONException | IllegalArgumentException | java.time.DateTimeException exception) {
             toast("Could not save to this device.");
             return false;

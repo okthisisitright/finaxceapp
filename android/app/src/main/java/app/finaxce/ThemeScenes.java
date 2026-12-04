@@ -14,6 +14,8 @@ import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.animation.PathInterpolator;
 
 
@@ -68,16 +70,6 @@ final class ThemeScenes {
                     low = 0x878fafe3;
                     foot = 0xffceddf1;
                     break;
-                case MYSTERY:
-                    high = 0xa367365e;
-                    low = 0x84513672;
-                    foot = 0xff291b3d;
-                    break;
-                case GRID_LEGENDS:
-                    high = 0x8b69372b;
-                    low = 0x744e2729;
-                    foot = 0xff29201e;
-                    break;
                 default:
                     high = 0x75395342;
                     low = 0x68788b42;
@@ -107,13 +99,30 @@ final class ThemeScenes {
         }
     }
 
-    static Bitmap capture(View view) {
+    static Bitmap capture(View view, Window... panels) {
         float scale = Math.min(.72f, 1080f / Math.max(view.getWidth(), view.getHeight()));
         Bitmap picture = Bitmap.createBitmap(Math.max(1, Math.round(view.getWidth() * scale)),
                 Math.max(1, Math.round(view.getHeight() * scale)), Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(picture);
         canvas.scale((float) picture.getWidth() / view.getWidth(), (float) picture.getHeight() / view.getHeight());
         view.draw(canvas);
+        int[] screenOrigin = new int[2];
+        view.getLocationOnScreen(screenOrigin);
+        int[] panelOrigin = new int[2];
+        for (Window panel : panels) {
+            if (panel == null) continue;
+            View decor = panel.getDecorView();
+            if (!decor.isShown() || decor.getWidth() == 0 || decor.getHeight() == 0) continue;
+            WindowManager.LayoutParams attributes = panel.getAttributes();
+            if ((attributes.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0) {
+                canvas.drawColor(Math.round(attributes.dimAmount * 255) << 24);
+            }
+            decor.getLocationOnScreen(panelOrigin);
+            canvas.save();
+            canvas.translate(panelOrigin[0] - screenOrigin[0], panelOrigin[1] - screenOrigin[1]);
+            decor.draw(canvas);
+            canvas.restore();
+        }
         return picture;
     }
 
@@ -141,6 +150,7 @@ final class ThemeScenes {
             this.origin = origin;
             pixelOrder = destination == Appearance.AFTERHOURS ? new float[COLUMNS * ROWS] : null;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            setClickable(true);
         }
 
         @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
@@ -174,10 +184,6 @@ final class ThemeScenes {
                 }
             });
             motion.start();
-        }
-
-        void stop() {
-            if (motion != null) motion.cancel();
         }
 
         @Override protected void onDraw(Canvas canvas) {
@@ -220,30 +226,6 @@ final class ThemeScenes {
                     opening.lineTo(width, cobaltBottom - 2 * cobaltTilt);
                     opening.lineTo(0, cobaltBottom);
                     opening.close();
-                    break;
-                case MYSTERY:
-                    float petal = radius * progress;
-                    opening.moveTo(originX - petal, originY);
-                    opening.cubicTo(originX - petal * .55f, originY - petal * 1.22f,
-                            originX + petal * .55f, originY - petal * 1.22f, originX + petal, originY);
-                    opening.cubicTo(originX + petal * .55f, originY + petal * 1.22f,
-                            originX - petal * .55f, originY + petal * 1.22f, originX - petal, originY);
-                    opening.close();
-                    opening.addCircle(originX, originY, petal * progress, Path.Direction.CW);
-                    break;
-                case GRID_LEGENDS:
-                    float row = height / 6;
-                    for (int stripe = 0; stripe < 6; stripe++) {
-                        float top = stripe * row;
-                        float sweep = Math.max(0, Math.min(1,
-                                (progress - stripe * .045f) / (1 - stripe * .045f)));
-                        float reach = (width + row * .76f) * sweep - row * .76f;
-                        opening.moveTo(0, top);
-                        opening.lineTo(reach + row * .76f, top);
-                        opening.lineTo(reach, top + row + 1);
-                        opening.lineTo(0, top + row + 1);
-                        opening.close();
-                    }
                     break;
             }
             int saved = canvas.save();

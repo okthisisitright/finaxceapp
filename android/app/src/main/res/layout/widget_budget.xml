@@ -1,47 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
+    android:layoutDirection="ltr"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:layout_height="match_parent">
 
-    <ImageView android:id="@+id/widget_art"
-        android:layout_width="match_parent" android:layout_height="match_parent"
-        android:importantForAccessibility="no" android:scaleType="fitXY"
+    <ImageView
+        android:id="@+id/widget_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
         android:src="@drawable/widget_surface" />
 
     <LinearLayout
         android:id="@+id/widget_budget_body"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="12dp"
-        android:orientation="vertical">
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="9dp"
+        android:paddingBottom="11dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="57"
+            android:orientation="vertical">
 
-            <TextView android:id="@+id/widget_title"
-                android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:maxLines="1"
-                android:text="@string/widget_budget_title" android:textColor="#F5FFE8"
-                android:textSize="16sp" android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_budget_title"
+                android:textColor="#F5FFE8"
+                android:textSize="14sp"
+                android:textStyle="bold" />
 
-            <TextView android:id="@+id/widget_month"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:maxLines="1" android:textColor="#D7E8CE" android:textSize="12sp" />
+            <TextView
+                android:id="@+id/widget_month"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="#D7E8CE"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_status"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:autoSizeMaxTextSize="24sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:text="@string/widget_no_budget"
+                android:textColor="#F5FFE8"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/widget_meter"
+                android:layout_width="match_parent"
+                android:layout_height="12dp"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
         </LinearLayout>
 
-        <TextView android:id="@+id/widget_status"
-            android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:gravity="center_vertical"
-            android:maxLines="1" android:text="@string/widget_no_budget"
-            android:textColor="#F5FFE8" android:textSize="20sp" android:textStyle="bold" />
-
-        <ImageView android:id="@+id/widget_meter"
-            android:layout_width="match_parent" android:layout_height="20dp"
-            android:importantForAccessibility="no" android:scaleType="fitXY" />
+        <FrameLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="43"
+            android:importantForAccessibility="no" />
     </LinearLayout>
 </FrameLayout>

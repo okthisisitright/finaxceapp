@@ -59,7 +59,8 @@ final class ReceiptWatch {
         final boolean enabled;
         final boolean autoPost;
         final String wallet;
-        final Ledger.Account account;
+        final String accountId;
+        final boolean includeExisting;
 
         Config(SharedPreferences settings) {
             String uri = settings.getString("folder", null);
@@ -69,7 +70,8 @@ final class ReceiptWatch {
             enabled = folder != null && settings.getBoolean("enabled", false);
             autoPost = settings.getBoolean("autoPost", true);
             wallet = settings.getString("wallet", "");
-            account = Ledger.Account.valueOf(settings.getString("account", Ledger.Account.CASH.name()));
+            accountId = settings.getString("account", Ledger.Account.CASH.id);
+            includeExisting = settings.getBoolean("includeExisting", false);
         }
     }
 
@@ -116,7 +118,7 @@ final class ReceiptWatch {
             SharedPreferences.Editor edit = settings.edit().putString("folder", uri.toString())
                     .putString("label", label).putBoolean("enabled", true);
             if (!uri.equals(current.folder)) {
-                edit.putLong("since", System.currentTimeMillis()).remove(SEEN).remove("retry").remove("baselined");
+                edit.putLong("since", System.currentTimeMillis()).remove(SEEN).remove("skipped").remove("retry").remove("baselined");
             }
             if (!edit.commit()) throw new IOException("Could not save folder");
         }
@@ -134,14 +136,32 @@ final class ReceiptWatch {
             throws IOException {
         synchronized (LOCK) {
             if (!settings(context).edit().putString("wallet", wallet).putBoolean("autoPost", autoPost)
-                    .putString("account", account.name()).commit()) throw new IOException("Could not save receipt options");
+                    .putString("account", account.id).commit()) throw new IOException("Could not save receipt options");
+        }
+    }
+
+    static void setIncludeExisting(Context context, boolean include) throws IOException {
+        synchronized (LOCK) {
+            SharedPreferences settings = settings(context);
+            SharedPreferences.Editor edit = settings.edit().putBoolean("includeExisting", include);
+            // Previous versions did not track which images they skipped during the first scan.
+            if (include && !settings.contains("skipped")) edit.remove(SEEN).remove("retry").remove("baselined");
+            if (!edit.commit()) throw new IOException("Could not save receipt history option");
+        }
+    }
+
+    static boolean isPkr(Context context) {
+        try {
+            return new LedgerStore(context).load(LocalDate.now()).currency == Ledger.Currency.PKR;
+        } catch (JSONException | IllegalArgumentException | java.time.DateTimeException ignored) {
+            return false;
         }
     }
 
     static void disconnect(Context context) throws IOException {
         synchronized (LOCK) {
             if (!settings(context).edit().remove("folder").remove("label").remove("since").remove(SEEN)
-                    .remove("retry").remove("baselined").putBoolean("enabled", false).commit()) {
+                    .remove("skipped").remove("retry").remove("baselined").putBoolean("enabled", false).commit()) {
                 throw new IOException("Could not remove folder");
             }
         }
@@ -185,27 +205,27 @@ final class ReceiptWatch {
 
     private static Report scan(Context context) {
         Config config = config(context);
-        if (!config.enabled) return new Report(0, 0, 0, false, false);
+        if (!config.enabled || !isPkr(context)) return new Report(0, 0, 0, false, false);
         ContentResolver resolver = context.getContentResolver();
         List<ImageFile> images = files(resolver, config.folder);
         if (images == null) return new Report(0, 0, 0, false, true);
 
         SharedPreferences settings = settings(context);
         Set<String> seen = new HashSet<>(settings.getStringSet(SEEN, java.util.Collections.emptySet()));
+        Set<String> skipped = new HashSet<>(settings.getStringSet("skipped", java.util.Collections.emptySet()));
         Set<String> retry = new HashSet<>(settings.getStringSet("retry", java.util.Collections.emptySet()));
         boolean first = !settings.getBoolean("baselined", false);
         Set<String> current = new HashSet<>();
         List<ImageFile> pending = new ArrayList<>();
         for (ImageFile image : images) {
             current.add(image.token);
-            if (first && image.changed <= config.since) {
-                seen.add(image.token);
-            }
-            if (!seen.contains(image.token)) pending.add(image);
+            if (first && image.changed <= config.since && !seen.contains(image.token)) skipped.add(image.token);
+            if (!seen.contains(image.token) && (config.includeExisting || !skipped.contains(image.token))) pending.add(image);
         }
         seen.retainAll(current);
         retry.retainAll(current);
-        if (!saveSeen(context, config, seen, retry)) return new Report(0, 0, 0, false, false);
+        skipped.retainAll(current);
+        if (!saveSeen(context, config, seen, retry, skipped)) return new Report(0, 0, 0, false, false);
         pending.sort(Comparator.comparingLong((ImageFile image) -> image.changed).reversed());
 
         int added = 0;
@@ -226,6 +246,7 @@ final class ReceiptWatch {
                         review += result.review;
                     }
                     seen.add(image.token);
+                    skipped.remove(image.token);
                     retry.remove(image.token);
                 } catch (Exception exception) {
                     errors++;
@@ -238,7 +259,7 @@ final class ReceiptWatch {
         } catch (Exception exception) {
             errors++;
         }
-        saveSeen(context, config, seen, retry);
+        saveSeen(context, config, seen, retry, skipped);
         return new Report(added, review, errors, pending.size() > handled, false);
     }
 
@@ -284,7 +305,7 @@ final class ReceiptWatch {
             if (scan != null && !same(config, scan)) return null;
             JazzCashReceipt receipt = JazzCashReceipt.parse(text, config.wallet, LocalDate.now());
             if (receipt == null) return null;
-            ReceiptInbox.Item item = new ReceiptInbox(context).accept(receipt, fingerprint, config.account, config.autoPost);
+            ReceiptInbox.Item item = new ReceiptInbox(context).accept(receipt, fingerprint, config.accountId, config.autoPost);
             if (item != null) {
                 ReceiptAlerts.post(context, item);
                 if (item.status == ReceiptInbox.Status.POSTED) {
@@ -364,11 +385,12 @@ final class ReceiptWatch {
         return stream;
     }
 
-    private static boolean saveSeen(Context context, Config scan, Set<String> seen, Set<String> retry) {
+    private static boolean saveSeen(Context context, Config scan, Set<String> seen, Set<String> retry, Set<String> skipped) {
         synchronized (LOCK) {
             if (!currentConfig(context, scan)) return false;
             return settings(context).edit().putStringSet(SEEN, new HashSet<>(seen))
-                    .putStringSet("retry", new HashSet<>(retry)).putBoolean("baselined", true).commit();
+                    .putStringSet("retry", new HashSet<>(retry)).putStringSet("skipped", new HashSet<>(skipped))
+                    .putBoolean("baselined", true).commit();
         }
     }
 
@@ -377,7 +399,8 @@ final class ReceiptWatch {
     }
 
     private static boolean same(Config current, Config scan) {
-        return current.enabled && scan.folder.equals(current.folder) && scan.since == current.since;
+        return current.enabled && scan.folder.equals(current.folder) && scan.since == current.since
+                && current.includeExisting == scan.includeExisting;
     }
 
     private static Report report(ReceiptInbox.Item item, int errors) {

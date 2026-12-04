@@ -66,34 +66,36 @@ final class ReceiptInbox {
         store = new LedgerStore(context);
     }
 
-    Item accept(JazzCashReceipt receipt, String fingerprint, Ledger.Account account, boolean autoPost)
+    Item accept(JazzCashReceipt receipt, String fingerprint, String accountId, boolean autoPost)
             throws IOException, JSONException {
         String key = hash(receipt.reference == null ? "image:" + fingerprint : "receipt:" + receipt.reference);
         synchronized (LedgerStore.LOCK) {
+            Ledger ledger = store.load(LocalDate.now());
+            if (ledger.currency != Ledger.Currency.PKR) return null;
+            Ledger.Account selected = ledger.account(accountId);
+            Ledger.Account account = selected == null || selected.kind != Ledger.AccountKind.CASH ? Ledger.Account.CASH : selected;
             JSONObject receipts = read();
-            Item previous = item(receipts, key);
+            Item previous = item(receipts, key, ledger);
             boolean post = autoPost && receipt.canPost();
             if (previous != null && (previous.status != Status.REVIEW || !post)) return null;
             long added = previous == null ? System.currentTimeMillis() : previous.added;
             Item next = new Item(key, post ? Status.POSTED : Status.REVIEW, receipt.cents,
                     receipt.date, receipt.direction, account, added);
 
-            Ledger ledger = null;
             if (post) {
-                ledger = store.load(LocalDate.now());
                 if (next.entryIn(ledger) != null) return null;
                 Ledger.Entry entry = new Ledger.Entry(next.entryId(), DESCRIPTION, next.date,
-                        next.cents, next.category(), next.account, false);
+                        next.cents, next.category(), next.account, null);
                 ledger = ledger.withEntry(entry);
             }
-            write(receipts, next, ledger);
+            write(receipts, next, post ? ledger : null);
             return next;
         }
     }
 
     Item find(String key) throws JSONException {
         if (key == null || !key.matches("[0-9a-f]{64}")) return null;
-        return item(read(), key);
+        return item(read(), key, store.load(LocalDate.now()));
     }
 
     List<Item> pending(Ledger ledger) throws JSONException {
@@ -101,7 +103,7 @@ final class ReceiptInbox {
         List<Item> result = new ArrayList<>();
         Iterator<String> keys = receipts.keys();
         while (keys.hasNext()) {
-            Item current = item(receipts, keys.next());
+            Item current = item(receipts, keys.next(), ledger);
             if (current.status == Status.REVIEW || current.status == Status.POSTED && current.entryIn(ledger) != null) {
                 result.add(current);
             }
@@ -113,14 +115,15 @@ final class ReceiptInbox {
     Ledger complete(String key, Ledger.Entry entry) throws IOException, JSONException {
         synchronized (LedgerStore.LOCK) {
             JSONObject receipts = read();
-            Item current = item(receipts, key);
             Ledger ledger = store.load(LocalDate.now());
+            Item current = item(receipts, key, ledger);
+            if (ledger.currency != Ledger.Currency.PKR) throw new IOException("JazzCash uses PKR");
             if (current == null || current.status == Status.HANDLED
                     || current.status == Status.POSTED && current.entryIn(ledger) == null) {
                 throw new IOException("This receipt has already been handled");
             }
             Ledger.Entry finished = new Ledger.Entry(current.entryId(), entry.description, entry.date, entry.cents,
-                    entry.category, entry.account, false);
+                    entry.category, entry.account, null);
             ledger = ledger.withEntry(finished);
             write(receipts, handled(current), ledger);
             return ledger;
@@ -130,8 +133,8 @@ final class ReceiptInbox {
     Ledger dismiss(String key) throws IOException, JSONException {
         synchronized (LedgerStore.LOCK) {
             JSONObject receipts = read();
-            Item current = item(receipts, key);
             Ledger ledger = store.load(LocalDate.now());
+            Item current = item(receipts, key, ledger);
             if (current == null || current.status == Status.HANDLED) return ledger;
             if (current.status == Status.POSTED) ledger = ledger.withoutEntry(current.entryId());
             write(receipts, handled(current), ledger);
@@ -147,19 +150,20 @@ final class ReceiptInbox {
         return new JSONObject(store.preferences.getString(KEY, "{}"));
     }
 
-    private static Item item(JSONObject receipts, String key) throws JSONException {
+    static Item item(JSONObject receipts, String key, Ledger ledger) throws JSONException {
         JSONObject item = receipts.optJSONObject(key);
         if (item == null) return null;
         Long amount = item.has("cents") ? item.getLong("cents") : null;
         LocalDate date = item.has("date") ? LocalDate.parse(item.getString("date")) : null;
         JazzCashReceipt.Direction direction = item.has("direction")
                 ? JazzCashReceipt.Direction.valueOf(item.getString("direction")) : null;
-        return new Item(key, Status.valueOf(item.getString("status")), amount, date, direction,
-                Ledger.Account.valueOf(item.getString("account")), item.getLong("added"));
+        Ledger.Account account = ledger.account(item.getString("account"));
+        if (account == null || account.kind != Ledger.AccountKind.CASH) account = Ledger.Account.CASH;
+        return new Item(key, Status.valueOf(item.getString("status")), amount, date, direction, account, item.getLong("added"));
     }
 
     private void write(JSONObject receipts, Item item, Ledger ledger) throws IOException, JSONException {
-        JSONObject row = new JSONObject().put("status", item.status.name()).put("account", item.account.name())
+        JSONObject row = new JSONObject().put("status", item.status.name()).put("account", item.account.id)
                 .put("added", item.added);
         if (item.cents != null) row.put("cents", item.cents);
         if (item.date != null) row.put("date", item.date.toString());
